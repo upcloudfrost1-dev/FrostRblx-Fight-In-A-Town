@@ -1,0 +1,4210 @@
+--[[
+	❄  FrostRblx Ui  ❄
+	A frosty, animated UI library for Roblox (LocalScript).
+
+	Put this in StarterPlayer > StarterPlayerScripts as a LocalScript.
+	Everything below the "DEMO" line is example usage - edit or delete it.
+
+	Features
+	  • Draggable window, minimize / close, toggle key (default RightShift)
+	  • Floating ❄ orb to open / close the window (great for mobile)
+	  • Animated snowfall + rotating gradient border
+	  • Tabs, Sections, Toggles, Buttons, Sliders, Dropdowns,
+	    Keybinds, Textboxes, Labels, Notifications
+
+	API
+	  local Window = FrostRblx:CreateWindow({Title, Subtitle, ToggleKey, Size})
+	  local Tab    = Window:CreateTab(name, icon)
+	  Tab:CreateSection(name)
+	  Tab:CreateLabel(text)
+	  Tab:CreateButton({Name, Callback})
+	  Tab:CreateToggle({Name, Default, Callback})      -> :Set(bool) :Get()
+	  Tab:CreateSlider({Name, Min, Max, Default, Increment, Suffix, Callback}) -> :Set(n) :Get()
+	  Tab:CreateDropdown({Name, Options, Default, Callback}) -> :Set(v) :Get()
+	  Tab:CreateKeybind({Name, Default, Callback, OnChanged}) -> :Get()
+	  Tab:CreateTextbox({Name, Default, Placeholder, Callback})
+	  Window:Notify({Title, Content, Duration})
+	  Window:Toggle() / Window:Minimize() / Window:Destroy()
+]]
+
+----------------------------------------------------------------------
+-- Services
+----------------------------------------------------------------------
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+----------------------------------------------------------------------
+-- Library table + theme
+----------------------------------------------------------------------
+local FrostRblx = {}
+FrostRblx.Version = "1.1.0-beta"
+
+FrostRblx.Theme = {
+	Background = Color3.fromRGB(10, 16, 26),
+	Background2 = Color3.fromRGB(16, 28, 44),
+	Surface = Color3.fromRGB(18, 28, 42),
+	Surface2 = Color3.fromRGB(28, 44, 66),
+	Accent = Color3.fromRGB(125, 211, 252),
+	Accent2 = Color3.fromRGB(196, 160, 255),
+	Text = Color3.fromRGB(236, 246, 255),
+	SubText = Color3.fromRGB(135, 160, 190),
+	Stroke = Color3.fromRGB(80, 120, 160),
+	Off = Color3.fromRGB(44, 62, 86),
+}
+local Theme = FrostRblx.Theme
+
+----------------------------------------------------------------------
+-- Helpers
+----------------------------------------------------------------------
+local function Create(class, props, children)
+	local inst = Instance.new(class)
+	local parent
+	for k, v in pairs(props or {}) do
+		if k == "Parent" then
+			parent = v
+		else
+			inst[k] = v
+		end
+	end
+	for _, child in ipairs(children or {}) do
+		child.Parent = inst
+	end
+	if parent then
+		inst.Parent = parent
+	end
+	return inst
+end
+
+local function Tween(inst, props, time, style, dir)
+	local tween = TweenService:Create(
+		inst,
+		TweenInfo.new(time or 0.25, style or Enum.EasingStyle.Quint, dir or Enum.EasingDirection.Out),
+		props
+	)
+	tween:Play()
+	return tween
+end
+
+local function Corner(radius)
+	return Create("UICorner", { CornerRadius = UDim.new(0, radius) })
+end
+
+local function Stroke(color, thickness, transparency)
+	return Create("UIStroke", {
+		Color = color,
+		Thickness = thickness or 1,
+		Transparency = transparency or 0,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	})
+end
+
+local function Safe(callback, ...)
+	if typeof(callback) ~= "function" then
+		return
+	end
+	task.spawn(function(...)
+		local ok, err = pcall(callback, ...)
+		if not ok then
+			warn("[FrostRblx] callback error: " .. tostring(err))
+		end
+	end, ...)
+end
+
+local function MakeDraggable(handle, target, connect)
+	local dragging, dragStart, startPos = false, nil, nil
+
+	connect(handle.InputBegan, function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = target.Position
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+
+	connect(UserInputService.InputChanged, function(input)
+		if
+			dragging
+			and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch)
+		then
+			local delta = input.Position - dragStart
+			target.Position = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
+			)
+		end
+	end)
+end
+
+local function Hover(button, target, normal, hover)
+	button.MouseEnter:Connect(function()
+		Tween(target, { BackgroundTransparency = hover }, 0.15)
+	end)
+	button.MouseLeave:Connect(function()
+		Tween(target, { BackgroundTransparency = normal }, 0.15)
+	end)
+end
+
+local function NewRow(page, height)
+	return Create("Frame", {
+		Size = UDim2.new(1, 0, 0, height),
+		BackgroundColor3 = Theme.Surface2,
+		BackgroundTransparency = 0.35,
+		BorderSizePixel = 0,
+		Parent = page,
+	}, {
+		Corner(9),
+		Stroke(Theme.Stroke, 1, 0.65),
+	})
+end
+
+local function RowLabel(row, text)
+	return Create("TextLabel", {
+		Name = "Label",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(14, 0),
+		Size = UDim2.new(0.55, 0, 1, 0),
+		Font = Enum.Font.GothamMedium,
+		Text = text or "Label",
+		TextColor3 = Theme.Text,
+		TextSize = 14,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = row,
+	})
+end
+
+local function HitButton(row)
+	return Create("TextButton", {
+		Name = "Hit",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Text = "",
+		AutoButtonColor = false,
+		ZIndex = 5,
+		Parent = row,
+	})
+end
+
+----------------------------------------------------------------------
+-- Tab element methods
+----------------------------------------------------------------------
+local TabMT = {}
+TabMT.__index = TabMT
+
+function TabMT:CreateSection(name)
+	local holder = Create("Frame", {
+		Size = UDim2.new(1, 0, 0, 24),
+		BackgroundTransparency = 1,
+		Parent = self.Page,
+	})
+	local label = Create("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(0, 0, 1, 0),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Font = Enum.Font.GothamBold,
+		Text = string.upper(name or "Section"),
+		TextColor3 = Color3.new(1, 1, 1),
+		TextSize = 12,
+		Parent = holder,
+	}, {
+		Create("UIGradient", { Color = ColorSequence.new(Theme.Accent, Theme.Accent2) }),
+	})
+	Create("Frame", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, 0, 0.5, 0),
+		Size = UDim2.new(1, -(label.AbsoluteSize.X + 14), 0, 1),
+		BackgroundColor3 = Theme.Stroke,
+		BackgroundTransparency = 0.6,
+		BorderSizePixel = 0,
+		Parent = holder,
+	})
+	-- resize divider once the label text size is known
+	task.defer(function()
+		local line = holder:FindFirstChildWhichIsA("Frame")
+		if line and label.Parent then
+			line.Size = UDim2.new(1, -(label.AbsoluteSize.X + 12), 0, 1)
+		end
+	end)
+	return holder
+end
+
+function TabMT:CreateLabel(text)
+	local row = NewRow(self.Page, 34)
+	row.AutomaticSize = Enum.AutomaticSize.Y
+	local label = RowLabel(row, text)
+	label.Position = UDim2.fromOffset(14, 0)
+	label.Size = UDim2.new(1, -28, 0, 34)
+	label.AutomaticSize = Enum.AutomaticSize.Y
+	label.TextWrapped = true
+	label.TextColor3 = Theme.SubText
+	label.Font = Enum.Font.Gotham
+	label.TextSize = 13
+	Create("UIPadding", {
+		PaddingTop = UDim.new(0, 6),
+		PaddingBottom = UDim.new(0, 6),
+		Parent = label,
+	})
+	local obj = {}
+	function obj:Set(newText)
+		label.Text = newText
+	end
+	return obj
+end
+
+function TabMT:CreateButton(cfg)
+	cfg = cfg or {}
+	local row = NewRow(self.Page, 40)
+	RowLabel(row, cfg.Name or "Button").Size = UDim2.new(1, -50, 1, 0)
+	Create("TextLabel", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -14, 0.5, 0),
+		Size = UDim2.fromOffset(20, 20),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold,
+		Text = "›",
+		TextColor3 = Theme.Accent,
+		TextSize = 22,
+		Parent = row,
+	})
+	local hit = HitButton(row)
+	Hover(hit, row, 0.35, 0.15)
+	hit.MouseButton1Click:Connect(function()
+		row.BackgroundColor3 = Theme.Accent
+		row.BackgroundTransparency = 0.5
+		Tween(row, { BackgroundColor3 = Theme.Surface2, BackgroundTransparency = 0.15 }, 0.35)
+		Safe(cfg.Callback)
+	end)
+end
+
+function TabMT:CreateToggle(cfg)
+	cfg = cfg or {}
+	local state = cfg.Default == true
+	local row = NewRow(self.Page, 40)
+	RowLabel(row, cfg.Name or "Toggle").Size = UDim2.new(1, -76, 1, 0)
+
+	local switch = Create("Frame", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -14, 0.5, 0),
+		Size = UDim2.fromOffset(44, 22),
+		BackgroundColor3 = Theme.Off,
+		BorderSizePixel = 0,
+		Parent = row,
+	}, { Corner(11) })
+	local knob = Create("Frame", {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 3, 0.5, 0),
+		Size = UDim2.fromOffset(16, 16),
+		BackgroundColor3 = Theme.Text,
+		BorderSizePixel = 0,
+		Parent = switch,
+	}, { Corner(8) })
+
+	local function render(animate)
+		local t = animate and 0.25 or 0
+		Tween(switch, { BackgroundColor3 = state and Theme.Accent or Theme.Off }, t)
+		Tween(knob, {
+			Position = state and UDim2.new(1, -19, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
+			BackgroundColor3 = state and Color3.new(1, 1, 1) or Theme.SubText,
+		}, t, Enum.EasingStyle.Back)
+	end
+	render(false)
+
+	local hit = HitButton(row)
+	Hover(hit, row, 0.35, 0.2)
+
+	local obj = {}
+	function obj:Set(value, silent)
+		state = value and true or false
+		render(true)
+		if not silent then
+			Safe(cfg.Callback, state)
+		end
+	end
+	function obj:Get()
+		return state
+	end
+	hit.MouseButton1Click:Connect(function()
+		obj:Set(not state)
+	end)
+
+	if state then
+		Safe(cfg.Callback, state)
+	end
+	return obj
+end
+
+function TabMT:CreateSlider(cfg)
+	cfg = cfg or {}
+	local min = cfg.Min or 0
+	local max = cfg.Max or 100
+	local inc = cfg.Increment or 1
+	local suffix = cfg.Suffix or ""
+	local value = math.clamp(cfg.Default or min, min, max)
+	local page = self.Page
+	local window = self.Window
+
+	local row = NewRow(page, 56)
+	local label = RowLabel(row, cfg.Name or "Slider")
+	label.Position = UDim2.fromOffset(14, 0)
+	label.Size = UDim2.new(0.6, 0, 0, 32)
+
+	local valueLabel = Create("TextLabel", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -14, 0, 0),
+		Size = UDim2.new(0.35, 0, 0, 32),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold,
+		Text = "",
+		TextColor3 = Theme.Accent,
+		TextSize = 13,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Parent = row,
+	})
+
+	local bar = Create("Frame", {
+		Position = UDim2.new(0, 14, 1, -16),
+		Size = UDim2.new(1, -28, 0, 6),
+		BackgroundColor3 = Theme.Off,
+		BorderSizePixel = 0,
+		Parent = row,
+	}, { Corner(3) })
+	local fill = Create("Frame", {
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BorderSizePixel = 0,
+		Parent = bar,
+	}, {
+		Corner(3),
+		Create("UIGradient", { Color = ColorSequence.new(Theme.Accent, Theme.Accent2) }),
+	})
+	local knob = Create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0, 0.5),
+		Size = UDim2.fromOffset(14, 14),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BorderSizePixel = 0,
+		ZIndex = 3,
+		Parent = bar,
+	}, { Corner(7), Stroke(Theme.Accent, 2, 0) })
+
+	local hit = Create("TextButton", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, 8, 0, 26),
+		BackgroundTransparency = 1,
+		Text = "",
+		AutoButtonColor = false,
+		ZIndex = 5,
+		Parent = bar,
+	})
+
+	local function render(animate)
+		local alpha = (max == min) and 0 or (value - min) / (max - min)
+		local t = animate and 0.1 or 0
+		Tween(fill, { Size = UDim2.fromScale(alpha, 1) }, t, Enum.EasingStyle.Linear)
+		Tween(knob, { Position = UDim2.fromScale(alpha, 0.5) }, t, Enum.EasingStyle.Linear)
+		valueLabel.Text = tostring(value) .. suffix
+	end
+	render(false)
+
+	local obj = {}
+	function obj:Set(v, silent)
+		v = math.clamp(math.floor(v / inc + 0.5) * inc, min, max)
+		v = tonumber(string.format("%.3f", v))
+		if v == value then
+			return
+		end
+		value = v
+		render(true)
+		if not silent then
+			Safe(cfg.Callback, value)
+		end
+	end
+	function obj:Get()
+		return value
+	end
+
+	local dragging = false
+	local function fromX(x)
+		local rel = math.clamp((x - bar.AbsolutePosition.X) / math.max(bar.AbsoluteSize.X, 1), 0, 1)
+		obj:Set(min + (max - min) * rel)
+	end
+
+	hit.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			page.ScrollingEnabled = false
+			Tween(knob, { Size = UDim2.fromOffset(18, 18) }, 0.12)
+			fromX(input.Position.X)
+		end
+	end)
+	window._connect(UserInputService.InputEnded, function(input)
+		if
+			dragging
+			and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch)
+		then
+			dragging = false
+			page.ScrollingEnabled = true
+			Tween(knob, { Size = UDim2.fromOffset(14, 14) }, 0.12)
+		end
+	end)
+	window._connect(UserInputService.InputChanged, function(input)
+		if
+			dragging
+			and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch)
+		then
+			fromX(input.Position.X)
+		end
+	end)
+
+	Safe(cfg.Callback, value)
+	return obj
+end
+
+function TabMT:CreateDropdown(cfg)
+	cfg = cfg or {}
+	local options = cfg.Options or {}
+	local current = cfg.Default or options[1]
+	local open = false
+	local HEADER = 40
+	local OPT = 30
+	local expanded = HEADER + #options * (OPT + 2) + 8
+
+	local row = NewRow(self.Page, HEADER)
+	row.ClipsDescendants = true
+	RowLabel(row, cfg.Name or "Dropdown")
+
+	local valueLabel = Create("TextLabel", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -36, 0, 0),
+		Size = UDim2.new(0.4, 0, 0, HEADER),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold,
+		Text = tostring(current or "Select"),
+		TextColor3 = Theme.Accent,
+		TextSize = 13,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Parent = row,
+	})
+	local arrow = Create("TextLabel", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 0),
+		Size = UDim2.fromOffset(18, HEADER),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold,
+		Text = "▾",
+		TextColor3 = Theme.SubText,
+		TextSize = 16,
+		Parent = row,
+	})
+
+	local header = Create("TextButton", {
+		Size = UDim2.new(1, 0, 0, HEADER),
+		BackgroundTransparency = 1,
+		Text = "",
+		AutoButtonColor = false,
+		ZIndex = 5,
+		Parent = row,
+	})
+
+	local list = Create("Frame", {
+		Position = UDim2.fromOffset(0, HEADER),
+		Size = UDim2.new(1, 0, 0, expanded - HEADER),
+		BackgroundTransparency = 1,
+		Parent = row,
+	}, {
+		Create("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }),
+		Create("UIPadding", {
+			PaddingLeft = UDim.new(0, 8),
+			PaddingRight = UDim.new(0, 8),
+			PaddingTop = UDim.new(0, 2),
+		}),
+	})
+
+	local buttons = {}
+	local obj = {}
+
+	local function refresh()
+		valueLabel.Text = tostring(current or "Select")
+		for name, btn in pairs(buttons) do
+			local selected = (name == current)
+			Tween(btn, {
+				BackgroundTransparency = selected and 0.25 or 1,
+				TextColor3 = selected and Theme.Accent or Theme.Text,
+			}, 0.15)
+		end
+	end
+
+	function obj:Set(v, silent)
+		current = v
+		refresh()
+		if not silent then
+			Safe(cfg.Callback, current)
+		end
+	end
+	function obj:Get()
+		return current
+	end
+
+	for i, option in ipairs(options) do
+		local btn = Create("TextButton", {
+			LayoutOrder = i,
+			Size = UDim2.new(1, 0, 0, OPT),
+			BackgroundColor3 = Theme.Accent,
+			BackgroundTransparency = 1,
+			Font = Enum.Font.GothamMedium,
+			Text = tostring(option),
+			TextColor3 = Theme.Text,
+			TextSize = 13,
+			AutoButtonColor = false,
+			BorderSizePixel = 0,
+			Parent = list,
+		}, { Corner(7) })
+		buttons[option] = btn
+		btn.MouseButton1Click:Connect(function()
+			obj:Set(option)
+		end)
+	end
+	refresh()
+
+	Hover(header, row, 0.35, 0.2)
+	header.MouseButton1Click:Connect(function()
+		open = not open
+		Tween(row, { Size = UDim2.new(1, 0, 0, open and expanded or HEADER) }, 0.3)
+		Tween(arrow, { Rotation = open and 180 or 0, TextColor3 = open and Theme.Accent or Theme.SubText }, 0.3)
+	end)
+
+	if current ~= nil then
+		Safe(cfg.Callback, current)
+	end
+	return obj
+end
+
+function TabMT:CreateKeybind(cfg)
+	cfg = cfg or {}
+	local key = cfg.Default or Enum.KeyCode.F
+	local listening = false
+	local row = NewRow(self.Page, 40)
+	RowLabel(row, cfg.Name or "Keybind").Size = UDim2.new(1, -110, 1, 0)
+
+	local box = Create("TextLabel", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(84, 26),
+		BackgroundColor3 = Theme.Background,
+		BackgroundTransparency = 0.2,
+		Font = Enum.Font.GothamBold,
+		Text = key.Name,
+		TextColor3 = Theme.Accent,
+		TextSize = 12,
+		Parent = row,
+	}, { Corner(6) })
+	local boxStroke = Stroke(Theme.Stroke, 1, 0.4)
+	boxStroke.Parent = box
+
+	local hit = HitButton(row)
+	Hover(hit, row, 0.35, 0.2)
+	hit.MouseButton1Click:Connect(function()
+		listening = true
+		box.Text = "..."
+		Tween(boxStroke, { Color = Theme.Accent, Transparency = 0 }, 0.15)
+	end)
+
+	self.Window._connect(UserInputService.InputBegan, function(input, processed)
+		if listening then
+			if input.UserInputType == Enum.UserInputType.Keyboard then
+				listening = false
+				if input.KeyCode ~= Enum.KeyCode.Escape then
+					key = input.KeyCode
+					Safe(cfg.OnChanged, key)
+				end
+				box.Text = key.Name
+				Tween(boxStroke, { Color = Theme.Stroke, Transparency = 0.4 }, 0.15)
+			end
+		elseif not processed and input.KeyCode == key then
+			Safe(cfg.Callback, key)
+		end
+	end)
+
+	local obj = {}
+	function obj:Get()
+		return key
+	end
+	return obj
+end
+
+function TabMT:CreateTextbox(cfg)
+	cfg = cfg or {}
+	local row = NewRow(self.Page, 42)
+	RowLabel(row, cfg.Name or "Textbox")
+	local box = Create("TextBox", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -10, 0.5, 0),
+		Size = UDim2.fromOffset(150, 26),
+		BackgroundColor3 = Theme.Background,
+		BackgroundTransparency = 0.2,
+		BorderSizePixel = 0,
+		ClearTextOnFocus = false,
+		Font = Enum.Font.Gotham,
+		PlaceholderText = cfg.Placeholder or "Type here...",
+		PlaceholderColor3 = Theme.SubText,
+		Text = cfg.Default or "",
+		TextColor3 = Theme.Text,
+		TextSize = 13,
+		Parent = row,
+	}, { Corner(6) })
+	local boxStroke = Stroke(Theme.Stroke, 1, 0.4)
+	boxStroke.Parent = box
+	box.Focused:Connect(function()
+		Tween(boxStroke, { Color = Theme.Accent, Transparency = 0 }, 0.15)
+	end)
+	box.FocusLost:Connect(function(enterPressed)
+		Tween(boxStroke, { Color = Theme.Stroke, Transparency = 0.4 }, 0.15)
+		Safe(cfg.Callback, box.Text, enterPressed)
+	end)
+	local obj = {}
+	function obj:Get()
+		return box.Text
+	end
+	function obj:Set(text)
+		box.Text = text
+	end
+	return obj
+end
+
+----------------------------------------------------------------------
+-- Window
+----------------------------------------------------------------------
+function FrostRblx:CreateWindow(config)
+	config = config or {}
+	local title = config.Title or "FrostRblx"
+	local subtitle = config.Subtitle or "Ui Library"
+
+	local old = PlayerGui:FindFirstChild("FrostRblxUi")
+	if old then
+		old:Destroy()
+	end
+
+	local Window = {
+		Tabs = {},
+		ToggleKey = config.ToggleKey or Enum.KeyCode.RightShift,
+		_conns = {},
+		_visible = true,
+		_minimized = false,
+		_active = nil,
+	}
+
+	function Window._connect(signal, fn)
+		local c = signal:Connect(fn)
+		table.insert(Window._conns, c)
+		return c
+	end
+	local connect = Window._connect
+
+	-- size (clamped for small screens / phones)
+	local camera = workspace.CurrentCamera
+	local viewport = camera and camera.ViewportSize or Vector2.new(1280, 720)
+	local fullSize = config.Size
+		or UDim2.fromOffset(math.min(590, viewport.X - 24), math.min(390, viewport.Y - 60))
+
+	local gui = Create("ScreenGui", {
+		Name = "FrostRblxUi",
+		ResetOnSpawn = false,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		IgnoreGuiInset = true,
+		DisplayOrder = 100,
+		Parent = PlayerGui,
+	})
+	Window.Gui = gui
+
+	local main = Create("Frame", {
+		Name = "Main",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = fullSize,
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.04,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		Parent = gui,
+	}, {
+		Corner(14),
+		Create("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new(Theme.Background2, Theme.Background),
+		}),
+	})
+	local scale = Create("UIScale", { Scale = 0.85, Parent = main })
+
+	local borderStroke = Stroke(Color3.new(1, 1, 1), 1.6, 0.1)
+	local borderGradient = Create("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Theme.Accent),
+			ColorSequenceKeypoint.new(0.5, Theme.Accent2),
+			ColorSequenceKeypoint.new(1, Theme.Accent),
+		}),
+		Parent = borderStroke,
+	})
+	borderStroke.Parent = main
+
+	-- snowfall layer ---------------------------------------------------
+	local snow = Create("Frame", {
+		Name = "Snow",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 1,
+		Parent = main,
+	})
+	local flakes = {}
+	for i = 1, 30 do
+		local size = math.random(2, 5)
+		local frame = Create("Frame", {
+			Size = UDim2.fromOffset(size, size),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = math.random(40, 85) / 100,
+			BorderSizePixel = 0,
+			Parent = snow,
+		}, { Corner(size) })
+		flakes[i] = {
+			Frame = frame,
+			x = math.random(),
+			y = math.random(),
+			speed = math.random(6, 16) / 100,
+			sway = math.random(8, 20) / 10,
+			phase = math.random() * math.pi * 2,
+		}
+	end
+
+	local clock = 0
+	connect(RunService.Heartbeat, function(dt)
+		if not Window._visible then
+			return
+		end
+		clock += dt
+		borderGradient.Rotation = (borderGradient.Rotation + 35 * dt) % 360
+		local activeTab = Window._active
+		if activeTab and activeTab.BadgeGradient then
+			activeTab.BadgeGradient.Rotation = (activeTab.BadgeGradient.Rotation + 120 * dt) % 360
+		end
+		if Window._minimized then
+			return
+		end
+		for _, f in ipairs(flakes) do
+			f.y += f.speed * dt
+			if f.y > 1.03 then
+				f.y = -0.03
+				f.x = math.random()
+			end
+			f.Frame.Position = UDim2.fromScale(f.x + math.sin(clock * f.sway + f.phase) * 0.012, f.y)
+		end
+	end)
+
+	-- top bar ----------------------------------------------------------
+	local topbar = Create("Frame", {
+		Name = "Topbar",
+		Size = UDim2.new(1, 0, 0, 48),
+		BackgroundTransparency = 1,
+		ZIndex = 2,
+		Parent = main,
+	})
+	Create("TextLabel", {
+		Position = UDim2.fromOffset(16, 6),
+		Size = UDim2.new(0.6, 0, 0, 24),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold,
+		Text = "❄  " .. title,
+		TextColor3 = Color3.new(1, 1, 1),
+		TextSize = 19,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = topbar,
+	}, {
+		Create("UIGradient", { Color = ColorSequence.new(Theme.Accent, Theme.Accent2) }),
+	})
+	Create("TextLabel", {
+		Position = UDim2.fromOffset(18, 28),
+		Size = UDim2.new(0.6, 0, 0, 14),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.Gotham,
+		Text = subtitle,
+		TextColor3 = Theme.SubText,
+		TextSize = 11,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = topbar,
+	})
+	Create("Frame", {
+		Position = UDim2.new(0, 12, 1, -1),
+		Size = UDim2.new(1, -24, 0, 1),
+		BackgroundColor3 = Theme.Stroke,
+		BackgroundTransparency = 0.65,
+		BorderSizePixel = 0,
+		Parent = topbar,
+	})
+
+	local function TopButton(text, xOffset, hoverColor)
+		local btn = Create("TextButton", {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, xOffset, 0.5, 0),
+			Size = UDim2.fromOffset(28, 28),
+			BackgroundColor3 = hoverColor,
+			BackgroundTransparency = 1,
+			Font = Enum.Font.GothamBold,
+			Text = text,
+			TextColor3 = Theme.SubText,
+			TextSize = 15,
+			AutoButtonColor = false,
+			Parent = topbar,
+		}, { Corner(8) })
+		btn.MouseEnter:Connect(function()
+			Tween(btn, { BackgroundTransparency = 0.6, TextColor3 = Theme.Text }, 0.15)
+		end)
+		btn.MouseLeave:Connect(function()
+			Tween(btn, { BackgroundTransparency = 1, TextColor3 = Theme.SubText }, 0.15)
+		end)
+		return btn
+	end
+	local closeBtn = TopButton("✕", -12, Color3.fromRGB(255, 105, 125))
+	local minBtn = TopButton("–", -46, Theme.Accent)
+
+	MakeDraggable(topbar, main, connect)
+
+	-- body: sidebar + pages ---------------------------------------------
+	local body = Create("Frame", {
+		Name = "Body",
+		Position = UDim2.fromOffset(0, 48),
+		Size = UDim2.new(1, 0, 1, -48),
+		BackgroundTransparency = 1,
+		ZIndex = 2,
+		Parent = main,
+	})
+
+	local sidebarW = (viewport.X < 520) and 112 or 132
+	local sidebar = Create("Frame", {
+		Position = UDim2.fromOffset(10, 8),
+		Size = UDim2.new(0, sidebarW, 1, -18),
+		BackgroundColor3 = Theme.Surface,
+		BackgroundTransparency = 0.3,
+		BorderSizePixel = 0,
+		Parent = body,
+	}, { Corner(11), Stroke(Theme.Stroke, 1, 0.7) })
+
+	local tabList = Create("ScrollingFrame", {
+		Position = UDim2.fromOffset(6, 6),
+		Size = UDim2.new(1, -12, 1, -34),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 0,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+		Parent = sidebar,
+	}, {
+		Create("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	Create("TextLabel", {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 0, 1, -4),
+		Size = UDim2.new(1, 0, 0, 20),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.Gotham,
+		Text = "v" .. FrostRblx.Version .. "  •  ❄",
+		TextColor3 = Theme.SubText,
+		TextTransparency = 0.3,
+		TextSize = 11,
+		Parent = sidebar,
+	})
+
+	local pages = Create("Frame", {
+		Position = UDim2.fromOffset(sidebarW + 20, 8),
+		Size = UDim2.new(1, -(sidebarW + 30), 1, -18),
+		BackgroundTransparency = 1,
+		Parent = body,
+	})
+
+	-- notifications ------------------------------------------------------
+	local notifHolder = Create("Frame", {
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -16, 1, -16),
+		Size = UDim2.fromOffset(270, 420),
+		BackgroundTransparency = 1,
+		ZIndex = 50,
+		Parent = gui,
+	}, {
+		Create("UIListLayout", {
+			Padding = UDim.new(0, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			VerticalAlignment = Enum.VerticalAlignment.Bottom,
+		}),
+	})
+
+	function Window:Notify(cfg)
+		cfg = cfg or {}
+		local duration = cfg.Duration or 4
+		local wrap = Create("Frame", {
+			Size = UDim2.new(1, 0, 0, 66),
+			BackgroundTransparency = 1,
+			Parent = notifHolder,
+		})
+		local toast = Create("Frame", {
+			Position = UDim2.new(1, 60, 0, 0),
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = Theme.Surface,
+			BackgroundTransparency = 0.05,
+			BorderSizePixel = 0,
+			ClipsDescendants = true,
+			Parent = wrap,
+		}, { Corner(10), Stroke(Theme.Accent, 1, 0.5) })
+		Create("TextLabel", {
+			Position = UDim2.fromOffset(14, 8),
+			Size = UDim2.new(1, -28, 0, 18),
+			BackgroundTransparency = 1,
+			Font = Enum.Font.GothamBold,
+			Text = "❄  " .. (cfg.Title or "FrostRblx"),
+			TextColor3 = Theme.Accent,
+			TextSize = 14,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = toast,
+		})
+		Create("TextLabel", {
+			Position = UDim2.fromOffset(14, 27),
+			Size = UDim2.new(1, -28, 0, 30),
+			BackgroundTransparency = 1,
+			Font = Enum.Font.Gotham,
+			Text = cfg.Content or "",
+			TextColor3 = Theme.Text,
+			TextSize = 12,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			Parent = toast,
+		})
+		local bar = Create("Frame", {
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromScale(0, 1),
+			Size = UDim2.new(1, 0, 0, 2),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BorderSizePixel = 0,
+			Parent = toast,
+		}, { Create("UIGradient", { Color = ColorSequence.new(Theme.Accent, Theme.Accent2) }) })
+
+		Tween(toast, { Position = UDim2.new(0, 0, 0, 0) }, 0.45, Enum.EasingStyle.Back)
+		Tween(bar, { Size = UDim2.new(0, 0, 0, 2) }, duration, Enum.EasingStyle.Linear)
+		task.delay(duration, function()
+			if toast.Parent then
+				Tween(toast, { Position = UDim2.new(1, 60, 0, 0) }, 0.3)
+				task.wait(0.35)
+				wrap:Destroy()
+			end
+		end)
+	end
+
+	-- tabs ---------------------------------------------------------------
+	function Window:SelectTab(tab)
+		Window._active = tab
+		for _, t in ipairs(Window.Tabs) do
+			local active = (t == tab)
+			t.Page.Visible = active
+			Tween(t.Button, { BackgroundTransparency = active and 0.25 or 1 }, 0.2)
+			Tween(t.NameLabel, { TextColor3 = active and Theme.Accent or Theme.SubText }, 0.2)
+			Tween(t.Badge, { BackgroundTransparency = active and 0.05 or 0.8 }, 0.2)
+			if active then
+				t.BadgeScale.Scale = 0.7
+				Tween(t.BadgeScale, { Scale = 1.12 }, 0.35, Enum.EasingStyle.Back)
+			else
+				Tween(t.BadgeScale, { Scale = 1 }, 0.2)
+			end
+			Tween(t.Indicator, { Size = UDim2.fromOffset(3, active and 18 or 0) }, 0.25, Enum.EasingStyle.Back)
+		end
+	end
+
+	function Window:CreateTab(name, icon)
+		local tab = setmetatable({ Window = Window, Name = name }, TabMT)
+
+		local button = Create("TextButton", {
+			LayoutOrder = #Window.Tabs + 1,
+			Size = UDim2.new(1, 0, 0, 34),
+			BackgroundColor3 = Theme.Accent,
+			BackgroundTransparency = 1,
+			Text = "",
+			AutoButtonColor = false,
+			BorderSizePixel = 0,
+			Parent = tabList,
+		}, { Corner(8) })
+		local indicator = Create("Frame", {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 0, 0.5, 0),
+			Size = UDim2.fromOffset(3, 0),
+			BackgroundColor3 = Theme.Accent,
+			BorderSizePixel = 0,
+			Parent = button,
+		}, { Corner(2) })
+		local badge = Create("Frame", {
+			Position = UDim2.fromOffset(8, 5),
+			Size = UDim2.fromOffset(24, 24),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 0.8,
+			BorderSizePixel = 0,
+			Parent = button,
+		}, { Corner(12) })
+		local badgeGradient = Create("UIGradient", {
+			Color = ColorSequence.new(Theme.Accent, Theme.Accent2),
+			Rotation = 45,
+			Parent = badge,
+		})
+		local badgeScale = Create("UIScale", { Scale = 1, Parent = badge })
+		local iconLabel = Create("TextLabel", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Font = Enum.Font.GothamBold,
+			Text = icon or "•",
+			TextColor3 = Theme.Text,
+			TextSize = 14,
+			Parent = badge,
+		})
+		local nameLabel = Create("TextLabel", {
+			Position = UDim2.fromOffset(36, 0),
+			Size = UDim2.new(1, -40, 1, 0),
+			BackgroundTransparency = 1,
+			Font = Enum.Font.GothamMedium,
+			Text = name,
+			TextColor3 = Theme.SubText,
+			TextSize = 13,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = button,
+		})
+
+		local page = Create("ScrollingFrame", {
+			Name = name,
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ScrollBarThickness = 3,
+			ScrollBarImageColor3 = Theme.Accent,
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			CanvasSize = UDim2.new(),
+			Visible = false,
+			Parent = pages,
+		}, {
+			Create("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+			Create("UIPadding", {
+				PaddingRight = UDim.new(0, 8),
+				PaddingTop = UDim.new(0, 2),
+				PaddingBottom = UDim.new(0, 8),
+			}),
+		})
+
+		tab.Button = button
+		tab.Indicator = indicator
+		tab.IconLabel = iconLabel
+		tab.Badge = badge
+		tab.BadgeScale = badgeScale
+		tab.BadgeGradient = badgeGradient
+		tab.NameLabel = nameLabel
+		tab.Page = page
+
+		button.MouseEnter:Connect(function()
+			if Window._active ~= tab then
+				Tween(button, { BackgroundTransparency = 0.8 }, 0.15)
+				Tween(tab.BadgeScale, { Scale = 1.1 }, 0.15)
+			end
+		end)
+		button.MouseLeave:Connect(function()
+			if Window._active ~= tab then
+				Tween(button, { BackgroundTransparency = 1 }, 0.15)
+				Tween(tab.BadgeScale, { Scale = 1 }, 0.15)
+			end
+		end)
+		button.MouseButton1Click:Connect(function()
+			Window:SelectTab(tab)
+		end)
+
+		table.insert(Window.Tabs, tab)
+		if #Window.Tabs == 1 then
+			Window:SelectTab(tab)
+		end
+		return tab
+	end
+
+	-- window actions -------------------------------------------------------
+	function Window:Toggle(force)
+		local show = force
+		if show == nil then
+			show = not Window._visible
+		end
+		Window._visible = show
+		if show then
+			main.Visible = true
+			Tween(scale, { Scale = 1 }, 0.35, Enum.EasingStyle.Back)
+		else
+			Tween(scale, { Scale = 0.85 }, 0.2)
+			task.delay(0.2, function()
+				if not Window._visible then
+					main.Visible = false
+				end
+			end)
+		end
+	end
+
+	function Window:Minimize()
+		Window._minimized = not Window._minimized
+		if Window._minimized then
+			Tween(main, { Size = UDim2.new(fullSize.X.Scale, fullSize.X.Offset, 0, 48) }, 0.35)
+		else
+			Tween(main, { Size = fullSize }, 0.35, Enum.EasingStyle.Back)
+		end
+	end
+
+	function Window:SetToggleKey(key)
+		Window.ToggleKey = key
+	end
+
+	function Window:Destroy()
+		for _, c in ipairs(Window._conns) do
+			c:Disconnect()
+		end
+		table.clear(Window._conns)
+		gui:Destroy()
+	end
+
+	minBtn.MouseButton1Click:Connect(function()
+		Window:Minimize()
+	end)
+	closeBtn.MouseButton1Click:Connect(function()
+		Window:Destroy()
+	end)
+
+	connect(UserInputService.InputBegan, function(input, processed)
+		if not processed and input.KeyCode == Window.ToggleKey then
+			Window:Toggle()
+		end
+	end)
+
+	-- floating orb (mobile friendly toggle) ---------------------------------
+	local orb = Create("TextButton", {
+		Name = "Orb",
+		Position = UDim2.new(0, 14, 0, 64),
+		Size = UDim2.fromOffset(44, 44),
+		BackgroundColor3 = Theme.Surface,
+		BackgroundTransparency = 0.1,
+		Font = Enum.Font.GothamBold,
+		Text = "❄",
+		TextColor3 = Theme.Accent,
+		TextSize = 22,
+		AutoButtonColor = false,
+		Parent = gui,
+	}, { Corner(22) })
+	local orbStroke = Stroke(Color3.new(1, 1, 1), 1.6, 0.1)
+	Create("UIGradient", {
+		Color = ColorSequence.new(Theme.Accent, Theme.Accent2),
+		Rotation = 45,
+		Parent = orbStroke,
+	})
+	orbStroke.Parent = orb
+	orb.MouseEnter:Connect(function()
+		Tween(orb, { Size = UDim2.fromOffset(50, 50) }, 0.2, Enum.EasingStyle.Back)
+	end)
+	orb.MouseLeave:Connect(function()
+		Tween(orb, { Size = UDim2.fromOffset(44, 44) }, 0.2)
+	end)
+	orb.MouseButton1Click:Connect(function()
+		Window:Toggle()
+	end)
+
+	-- open animation
+	Tween(scale, { Scale = 1 }, 0.5, Enum.EasingStyle.Back)
+
+	return Window
+end
+
+----------------------------------------------------------------------
+-- WEAVE  (BETA)
+----------------------------------------------------------------------
+local DEFAULTS = {
+	Range = 13, -- studs
+	OffsetMs = 0, -- "Weave Ms": + = weave earlier, - = weave later
+	GrabMs = 0, -- same idea, for grabs
+	Bias = 0.5, -- how much of the weave window is used for timing
+	Facing = 0.2, -- attacker must face you at least this much (dot product)
+	KnockDist = 3, -- knockback distance that forces a "back" weave
+	Direction = "Auto", -- Auto / Left / Right / Back
+	SwapM1 = false,
+	SwapHeavy = false,
+	WeaveM1 = true,
+	WeaveHeavy = true,
+	WeaveGrab = true,
+	UsePing = true,
+	-- anti team (gang-up defense)
+	AntiTeam = true,
+	SmartDirection = true, -- weave away from the whole group
+	GangSize = 2, -- attackers needed before Smart Direction kicks in
+	GangRange = 20, -- attackers this close count as a gang
+	ClusterMs = 110, -- hits this close together share one weave
+	GangFacing = 0.0, -- relaxed facing check while others attack too
+	GangRangeBonus = 3, -- extra weave range while others attack too
+}
+
+local WeaveState = {
+	Enabled = false, -- controlled by the "Weave" toggle
+	Notify = true,
+	Debug = false,
+	Count = 0,
+	Covered = 0,
+	LastAttack = "none",
+	Threat = {}, -- [Player] = time until their swing has been handled
+}
+for key, value in pairs(DEFAULTS) do
+	WeaveState[key] = value
+end
+
+local PUNCH_DEFAULTS = {
+	Range = 5, -- studs: only targets this close are punched
+	DelayMs = 250, -- time between punches
+	Target = "Nearest", -- Nearest / Lowest Health
+	OnlyFacing = true,
+	Facing = 0.5, -- how directly you must face the target (dot product)
+	IgnoreFriends = true,
+	OnlyLocked = false, -- only punch the player you are locked onto
+	-- ignore rules + weave prediction
+	IgnoreWeaving = true, -- hold punches while the target is weaving
+	IgnoreWeavedAttackers = true, -- hold punches on attackers you are weaving (needs Weave on)
+	HoldMs = 300, -- how long punches stay held after a weave
+	DetectMovement = true, -- also detect weaves from sudden sideways movement
+	WeaveSpeed = 32, -- studs/sec that counts as a weave burst
+	Prediction = "Smart", -- Off / Smart / Strict
+	PredictHoldMs = 200, -- how long punches are held when a weave looks like it is starting
+	Punish = true, -- punch right after a weave ends (their recovery)
+	RecoveryMs = 350, -- length of that punish window
+	WeaveCd = 1800, -- assumed weave cooldown (ms) until it is learned per target
+	IgnoreBlocking = true, -- do not punch targets that are blocking
+	IgnoreDowned = true, -- do not punch ragdolled / knocked targets
+	Counter = true, -- punch right after a swing you weaved ends
+	CounterMs = 300, -- counter window
+	Adaptive = true, -- hold longer when punches keep missing
+	ComboSize = 4, -- punches per combo (1 = no combos)
+	ComboPauseMs = 450, -- pause between combos
+	-- slowdown
+	MinSpeed = 16, -- WalkSpeed is kept at least this high after a punch
+	SlowWindowMs = 600, -- how long after a punch the slowdown is removed
+	NoSlowAlways = false,
+}
+
+local PunchState = {
+	Enabled = false, -- controlled by the "Auto Punch" toggle
+	Method = "auto", -- name of the CombatController function that throws a punch
+	Count = 0,
+	Punishes = 0,
+	Counters = 0,
+	Hits = 0,
+	Whiffs = 0,
+	AdaptMs = 0, -- extra hold learned from missed punches
+	Ignored = 0,
+	Learn = false, -- logs packets so the weave packet can be found
+	NoSlow = false, -- controlled by the "No Slow" toggle
+	SlowUntil = 0,
+	Scan = nil, -- filled in once the combat modules load
+	HookAll = nil,
+}
+for key, value in pairs(PUNCH_DEFAULTS) do
+	PunchState[key] = value
+end
+
+local PING_DEFAULTS = {
+	Auto = true, -- measure ping automatically
+	ManualMs = 80, -- used when Auto is off
+	OffsetMs = 0, -- added on top (+/-)
+}
+local PingState = {
+	EmaMs = 80, -- smoothed measured ping
+}
+for key, value in pairs(PING_DEFAULTS) do
+	PingState[key] = value
+end
+
+local LOCK_DEFAULTS = {
+	Range = 15, -- studs
+	Mode = "Character", -- Character / Camera / Both
+	Smooth = 0.3, -- 0 = instant snap, higher = softer
+	TargetMode = "Nearest", -- Nearest / Lowest Health
+	Highlight = true,
+	IgnoreFriends = true,
+}
+
+local LockState = {
+	Enabled = false, -- controlled by the "Lock On" toggle
+	Target = nil, -- Player currently locked
+	Switch = false, -- set by the Switch Target key
+}
+for key, value in pairs(LOCK_DEFAULTS) do
+	LockState[key] = value
+end
+
+local NAME_DEFAULTS = {
+	CustomName = "--FrostRblx--", -- the name shown between scrambles
+	Mode = "Cycle", -- Cycle / Scramble Only / Custom Only
+	ScrambleSec = 1.5, -- how long the scramble runs
+	CustomSec = 1.0, -- how long the custom name stays
+	SpeedMs = 60, -- how fast the scramble changes
+	Length = 14, -- scramble length
+	CharSet = "Symbols", -- Symbols / Letters / Mixed / Numbers
+	Decode = false, -- custom name "decodes" in from the scramble
+	HideOverhead = false, -- remove the overhead name completely
+	TagPath = "NameTags.PlayerName.Stack.Player.Card.Label", -- name tag label (PlayerName = your username)
+}
+local NameState = {
+	Enabled = false, -- controlled by the "Hide Name" toggle
+}
+for key, value in pairs(NAME_DEFAULTS) do
+	NameState[key] = value
+end
+
+local MISC_DEFAULTS = {
+	PauseWord = "gameplaypaused", -- GUIs with this in their name are hidden
+	Fov = 70,
+}
+local MiscState = {
+	NoPause = false,
+	HUD = false,
+	FovOn = false,
+}
+for key, value in pairs(MISC_DEFAULTS) do
+	MiscState[key] = value
+end
+
+local Window = FrostRblx:CreateWindow({
+	Title = "FrostRblx",
+	Subtitle = "Beta  •  RightShift to hide",
+	ToggleKey = Enum.KeyCode.RightShift,
+})
+
+-- settings that "Reset to Defaults" puts back
+local resettable = {}
+local function reg(obj, value)
+	table.insert(resettable, { obj = obj, value = value })
+	return obj
+end
+
+local function notify(title, content, duration)
+	if WeaveState.Notify then
+		Window:Notify({ Title = title, Content = content, Duration = duration or 2 })
+	end
+end
+
+----------------------------------------------------------------------
+-- TAB: MAIN
+----------------------------------------------------------------------
+local Main = Window:CreateTab("Main", "❄️")
+
+Main:CreateSection("Weave")
+
+local weaveToggle = Main:CreateToggle({
+	Name = "Weave",
+	Default = false,
+	Callback = function(on)
+		WeaveState.Enabled = on
+		notify("Weave", on and "Enabled" or "Disabled")
+	end,
+})
+
+Main:CreateKeybind({
+	Name = "Weave Key",
+	Default = Enum.KeyCode.RightControl,
+	Callback = function()
+		weaveToggle:Set(not weaveToggle:Get())
+	end,
+})
+
+reg(
+	Main:CreateSlider({
+		Name = "Range",
+		Min = 5,
+		Max = 40,
+		Default = DEFAULTS.Range,
+		Increment = 1,
+		Suffix = " studs",
+		Callback = function(v)
+			WeaveState.Range = v
+		end,
+	}),
+	DEFAULTS.Range
+)
+
+reg(
+	Main:CreateSlider({
+		Name = "Weave Ms",
+		Min = -200,
+		Max = 200,
+		Default = DEFAULTS.OffsetMs,
+		Increment = 5,
+		Suffix = " ms",
+		Callback = function(v)
+			WeaveState.OffsetMs = v
+		end,
+	}),
+	DEFAULTS.OffsetMs
+)
+Main:CreateLabel("Weave Ms:  + weaves earlier,  - weaves later")
+
+Main:CreateSection("Attack Types")
+
+reg(
+	Main:CreateToggle({
+		Name = "Weave M1",
+		Default = DEFAULTS.WeaveM1,
+		Callback = function(on)
+			WeaveState.WeaveM1 = on
+		end,
+	}),
+	DEFAULTS.WeaveM1
+)
+reg(
+	Main:CreateToggle({
+		Name = "Weave Heavy",
+		Default = DEFAULTS.WeaveHeavy,
+		Callback = function(on)
+			WeaveState.WeaveHeavy = on
+		end,
+	}),
+	DEFAULTS.WeaveHeavy
+)
+reg(
+	Main:CreateToggle({
+		Name = "Weave Grabs",
+		Default = DEFAULTS.WeaveGrab,
+		Callback = function(on)
+			WeaveState.WeaveGrab = on
+		end,
+	}),
+	DEFAULTS.WeaveGrab
+)
+
+Main:CreateSection("Status")
+local countLabel = Main:CreateLabel("Weaves fired: 0")
+local lastLabel = Main:CreateLabel("Last: none")
+
+Main:CreateSection("Ping")
+reg(
+	Main:CreateToggle({
+		Name = "Auto Ping",
+		Default = PING_DEFAULTS.Auto,
+		Callback = function(on)
+			PingState.Auto = on
+		end,
+	}),
+	PING_DEFAULTS.Auto
+)
+reg(
+	Main:CreateSlider({
+		Name = "Ping Offset",
+		Min = -100,
+		Max = 100,
+		Default = PING_DEFAULTS.OffsetMs,
+		Increment = 5,
+		Suffix = " ms",
+		Callback = function(v)
+			PingState.OffsetMs = v
+		end,
+	}),
+	PING_DEFAULTS.OffsetMs
+)
+reg(
+	Main:CreateSlider({
+		Name = "Manual Ping",
+		Min = 0,
+		Max = 400,
+		Default = PING_DEFAULTS.ManualMs,
+		Increment = 5,
+		Suffix = " ms",
+		Callback = function(v)
+			PingState.ManualMs = v
+		end,
+	}),
+	PING_DEFAULTS.ManualMs
+)
+local pingLabel = Main:CreateLabel("Ping: measuring...")
+Main:CreateLabel("Weave timing and punch prediction both use this ping. Auto Ping reads it for you")
+
+-- keeps a smoothed ping reading
+local StatsService = game:GetService("Stats")
+local pingTick, pingShow = 0, 0
+Window._connect(RunService.Heartbeat, function(dt)
+	pingTick += dt
+	if pingTick < 0.25 then
+		return
+	end
+	pingShow += pingTick
+	pingTick = 0
+	local ok, value = pcall(function()
+		return StatsService.Network.ServerStatsItem["Data Ping"]:GetValue()
+	end)
+	if ok and type(value) == "number" and value > 0 then
+		PingState.EmaMs += (value - PingState.EmaMs) * 0.3
+	end
+	if pingShow >= 1 then
+		pingShow = 0
+		local base = PingState.Auto and PingState.EmaMs or PingState.ManualMs
+		local total = math.max(base + PingState.OffsetMs, 0)
+		pingLabel:Set(("Ping: %d ms  (%s)"):format(math.floor(total + 0.5), PingState.Auto and "auto" or "manual"))
+	end
+end)
+
+----------------------------------------------------------------------
+-- TAB: ANTI TEAM
+----------------------------------------------------------------------
+local AntiTeam = Window:CreateTab("Anti Team", "🛡️")
+
+AntiTeam:CreateSection("Gang-Up Defense")
+
+reg(
+	AntiTeam:CreateToggle({
+		Name = "Anti Team",
+		Default = DEFAULTS.AntiTeam,
+		Callback = function(on)
+			WeaveState.AntiTeam = on
+			notify("Anti Team", on and "Enabled" or "Disabled")
+		end,
+	}),
+	DEFAULTS.AntiTeam
+)
+reg(
+	AntiTeam:CreateToggle({
+		Name = "Smart Direction",
+		Default = DEFAULTS.SmartDirection,
+		Callback = function(on)
+			WeaveState.SmartDirection = on
+		end,
+	}),
+	DEFAULTS.SmartDirection
+)
+reg(
+	AntiTeam:CreateSlider({
+		Name = "Gang Size",
+		Min = 2,
+		Max = 4,
+		Default = DEFAULTS.GangSize,
+		Increment = 1,
+		Suffix = " players",
+		Callback = function(v)
+			WeaveState.GangSize = v
+		end,
+	}),
+	DEFAULTS.GangSize
+)
+reg(
+	AntiTeam:CreateSlider({
+		Name = "Gang Range",
+		Min = 8,
+		Max = 40,
+		Default = DEFAULTS.GangRange,
+		Increment = 1,
+		Suffix = " studs",
+		Callback = function(v)
+			WeaveState.GangRange = v
+		end,
+	}),
+	DEFAULTS.GangRange
+)
+reg(
+	AntiTeam:CreateSlider({
+		Name = "Cluster Window",
+		Min = 40,
+		Max = 250,
+		Default = DEFAULTS.ClusterMs,
+		Increment = 5,
+		Suffix = " ms",
+		Callback = function(v)
+			WeaveState.ClusterMs = v
+		end,
+	}),
+	DEFAULTS.ClusterMs
+)
+reg(
+	AntiTeam:CreateSlider({
+		Name = "Gang Facing",
+		Min = -1,
+		Max = 1,
+		Default = DEFAULTS.GangFacing,
+		Increment = 0.05,
+		Callback = function(v)
+			WeaveState.GangFacing = v
+		end,
+	}),
+	DEFAULTS.GangFacing
+)
+reg(
+	AntiTeam:CreateSlider({
+		Name = "Gang Range Bonus",
+		Min = 0,
+		Max = 10,
+		Default = DEFAULTS.GangRangeBonus,
+		Increment = 1,
+		Suffix = " studs",
+		Callback = function(v)
+			WeaveState.GangRangeBonus = v
+		end,
+	}),
+	DEFAULTS.GangRangeBonus
+)
+AntiTeam:CreateLabel("Hits that land together share one weave placed in the middle of them, so you stop wasting a weave on each attacker. Heavy and grab swings win when two weaves would clash. Smart Direction weaves away from the whole group. While others attack too, facing and range checks are relaxed")
+
+AntiTeam:CreateSection("Status")
+local gangLabel = AntiTeam:CreateLabel("Attackers nearby: 0")
+local coveredLabel = AntiTeam:CreateLabel("Extra hits covered by a shared weave: 0")
+
+----------------------------------------------------------------------
+-- TAB: PUNCHES
+----------------------------------------------------------------------
+local Punches = Window:CreateTab("Punches", "🥊")
+
+Punches:CreateSection("Auto Punch")
+
+local punchToggle = Punches:CreateToggle({
+	Name = "Auto Punch",
+	Default = false,
+	Callback = function(on)
+		PunchState.Enabled = on
+		notify("Auto Punch", on and "Enabled" or "Disabled")
+	end,
+})
+
+Punches:CreateKeybind({
+	Name = "Punch Key",
+	Default = Enum.KeyCode.RightAlt,
+	Callback = function()
+		punchToggle:Set(not punchToggle:Get())
+	end,
+})
+
+reg(
+	Punches:CreateSlider({
+		Name = "Punch Range",
+		Min = 3,
+		Max = 30,
+		Default = PUNCH_DEFAULTS.Range,
+		Increment = 1,
+		Suffix = " studs",
+		Callback = function(v)
+			PunchState.Range = v
+		end,
+	}),
+	PUNCH_DEFAULTS.Range
+)
+reg(
+	Punches:CreateSlider({
+		Name = "Punch Delay",
+		Min = 50,
+		Max = 1000,
+		Default = PUNCH_DEFAULTS.DelayMs,
+		Increment = 10,
+		Suffix = " ms",
+		Callback = function(v)
+			PunchState.DelayMs = v
+		end,
+	}),
+	PUNCH_DEFAULTS.DelayMs
+)
+reg(
+	Punches:CreateDropdown({
+		Name = "Target",
+		Options = { "Nearest", "Lowest Health", "Highest Health", "Crosshair" },
+		Default = PUNCH_DEFAULTS.Target,
+		Callback = function(choice)
+			PunchState.Target = choice
+		end,
+	}),
+	PUNCH_DEFAULTS.Target
+)
+reg(
+	Punches:CreateToggle({
+		Name = "Only Punch Locked Target",
+		Default = PUNCH_DEFAULTS.OnlyLocked,
+		Callback = function(on)
+			PunchState.OnlyLocked = on
+		end,
+	}),
+	PUNCH_DEFAULTS.OnlyLocked
+)
+reg(
+	Punches:CreateToggle({
+		Name = "Only When Facing",
+		Default = PUNCH_DEFAULTS.OnlyFacing,
+		Callback = function(on)
+			PunchState.OnlyFacing = on
+		end,
+	}),
+	PUNCH_DEFAULTS.OnlyFacing
+)
+reg(
+	Punches:CreateSlider({
+		Name = "Punch Facing",
+		Min = 0,
+		Max = 1,
+		Default = PUNCH_DEFAULTS.Facing,
+		Increment = 0.05,
+		Callback = function(v)
+			PunchState.Facing = v
+		end,
+	}),
+	PUNCH_DEFAULTS.Facing
+)
+reg(
+	Punches:CreateToggle({
+		Name = "Ignore Friends",
+		Default = PUNCH_DEFAULTS.IgnoreFriends,
+		Callback = function(on)
+			PunchState.IgnoreFriends = on
+		end,
+	}),
+	PUNCH_DEFAULTS.IgnoreFriends
+)
+
+reg(
+	Punches:CreateSlider({
+		Name = "Combo Size",
+		Min = 1,
+		Max = 8,
+		Default = PUNCH_DEFAULTS.ComboSize,
+		Increment = 1,
+		Suffix = " punches",
+		Callback = function(v)
+			PunchState.ComboSize = v
+		end,
+	}),
+	PUNCH_DEFAULTS.ComboSize
+)
+reg(
+	Punches:CreateSlider({
+		Name = "Combo Pause",
+		Min = 100,
+		Max = 1500,
+		Default = PUNCH_DEFAULTS.ComboPauseMs,
+		Increment = 50,
+		Suffix = " ms",
+		Callback = function(v)
+			PunchState.ComboPauseMs = v
+		end,
+	}),
+	PUNCH_DEFAULTS.ComboPauseMs
+)
+Punches:CreateLabel("Combo Size 1 = no combos. Otherwise it throws that many punches, then pauses")
+
+Punches:CreateSection("Ignore Rules")
+
+reg(
+	Punches:CreateToggle({
+		Name = "Ignore Weaving Targets",
+		Default = PUNCH_DEFAULTS.IgnoreWeaving,
+		Callback = function(on)
+			PunchState.IgnoreWeaving = on
+		end,
+	}),
+	PUNCH_DEFAULTS.IgnoreWeaving
+)
+reg(
+	Punches:CreateToggle({
+		Name = "Ignore Attackers In Weave Range",
+		Default = PUNCH_DEFAULTS.IgnoreWeavedAttackers,
+		Callback = function(on)
+			PunchState.IgnoreWeavedAttackers = on
+		end,
+	}),
+	PUNCH_DEFAULTS.IgnoreWeavedAttackers
+)
+reg(
+	Punches:CreateSlider({
+		Name = "Hold Ms",
+		Min = 0,
+		Max = 1000,
+		Default = PUNCH_DEFAULTS.HoldMs,
+		Increment = 25,
+		Suffix = " ms",
+		Callback = function(v)
+			PunchState.HoldMs = v
+		end,
+	}),
+	PUNCH_DEFAULTS.HoldMs
+)
+Punches:CreateLabel("Prediction: Smart holds when a weave looks like it is starting. Strict also holds on known weavers whose weave is ready, and only punches them while it is on cooldown")
+reg(
+	Punches:CreateDropdown({
+		Name = "Prediction",
+		Options = { "Off", "Smart", "Strict" },
+		Default = PUNCH_DEFAULTS.Prediction,
+		Callback = function(choice)
+			PunchState.Prediction = choice
+		end,
+	}),
+	PUNCH_DEFAULTS.Prediction
+)
+reg(
+	Punches:CreateSlider({
+		Name = "Predict Hold",
+		Min = 50,
+		Max = 600,
+		Default = PUNCH_DEFAULTS.PredictHoldMs,
+		Increment = 25,
+		Suffix = " ms",
+		Callback = function(v)
+			PunchState.PredictHoldMs = v
+		end,
+	}),
+	PUNCH_DEFAULTS.PredictHoldMs
+)
+reg(
+	Punches:CreateSlider({
+		Name = "Assumed Weave CD",
+		Min = 500,
+		Max = 5000,
+		Default = PUNCH_DEFAULTS.WeaveCd,
+		Increment = 100,
+		Suffix = " ms",
+		Callback = function(v)
+			PunchState.WeaveCd = v
+		end,
+	}),
+	PUNCH_DEFAULTS.WeaveCd
+)
+reg(
+	Punches:CreateToggle({
+		Name = "Punish Weaves",
+		Default = PUNCH_DEFAULTS.Punish,
+		Callback = function(on)
+			PunchState.Punish = on
+		end,
+	}),
+	PUNCH_DEFAULTS.Punish
+)
+reg(
+	Punches:CreateSlider({
+		Name = "Recovery Window",
+		Min = 100,
+		Max = 800,
+		Default = PUNCH_DEFAULTS.RecoveryMs,
+		Increment = 25,
+		Suffix = " ms",
+		Callback = function(v)
+			PunchState.RecoveryMs = v
+		end,
+	}),
+	PUNCH_DEFAULTS.RecoveryMs
+)
+Punches:CreateLabel("Punish Weaves throws one punch the moment a weave ends. Ping is measured automatically and used to send it a little early")
+reg(
+	Punches:CreateToggle({
+		Name = "Ignore Blocking Targets",
+		Default = PUNCH_DEFAULTS.IgnoreBlocking,
+		Callback = function(on)
+			PunchState.IgnoreBlocking = on
+		end,
+	}),
+	PUNCH_DEFAULTS.IgnoreBlocking
+)
+reg(
+	Punches:CreateToggle({
+		Name = "Ignore Downed Targets",
+		Default = PUNCH_DEFAULTS.IgnoreDowned,
+		Callback = function(on)
+			PunchState.IgnoreDowned = on
+		end,
+	}),
+	PUNCH_DEFAULTS.IgnoreDowned
+)
+reg(
+	Punches:CreateToggle({
+		Name = "Counter Punch",
+		Default = PUNCH_DEFAULTS.Counter,
+		Callback = function(on)
+			PunchState.Counter = on
+		end,
+	}),
+	PUNCH_DEFAULTS.Counter
+)
+reg(
+	Punches:CreateSlider({
+		Name = "Counter Window",
+		Min = 100,
+		Max = 800,
+		Default = PUNCH_DEFAULTS.CounterMs,
+		Increment = 25,
+		Suffix = " ms",
+		Callback = function(v)
+			PunchState.CounterMs = v
+		end,
+	}),
+	PUNCH_DEFAULTS.CounterMs
+)
+reg(
+	Punches:CreateToggle({
+		Name = "Adaptive Timing",
+		Default = PUNCH_DEFAULTS.Adaptive,
+		Callback = function(on)
+			PunchState.Adaptive = on
+			if not on then
+				PunchState.AdaptMs = 0
+			end
+		end,
+	}),
+	PUNCH_DEFAULTS.Adaptive
+)
+Punches:CreateLabel("Counter Punch throws one punch right after a swing you weaved ends. Adaptive Timing watches whether punches actually hit and holds longer when they keep missing")
+reg(
+	Punches:CreateToggle({
+		Name = "Detect By Movement",
+		Default = PUNCH_DEFAULTS.DetectMovement,
+		Callback = function(on)
+			PunchState.DetectMovement = on
+		end,
+	}),
+	PUNCH_DEFAULTS.DetectMovement
+)
+reg(
+	Punches:CreateSlider({
+		Name = "Weave Speed",
+		Min = 15,
+		Max = 80,
+		Default = PUNCH_DEFAULTS.WeaveSpeed,
+		Increment = 1,
+		Suffix = " /s",
+		Callback = function(v)
+			PunchState.WeaveSpeed = v
+		end,
+	}),
+	PUNCH_DEFAULTS.WeaveSpeed
+)
+Punches:CreateLabel("Movement detection holds punches when a target bursts sideways faster than Weave Speed. Lower it if weaves are still getting punched, raise it if punches stop too often")
+Punches:CreateToggle({
+	Name = "Log Packets (find weave)",
+	Default = false,
+	Callback = function(on)
+		PunchState.Learn = on
+		if on then
+			if PunchState.HookAll then
+				PunchState.HookAll()
+				notify("Punches", "Logging packets. Weave in front of me, then check Output", 5)
+			else
+				notify("Punches", "Combat modules are not loaded yet", 3)
+			end
+		end
+	end,
+})
+Punches:CreateLabel("Experimental. Turn on, have someone weave, then send me the packet name from the Output window")
+
+Punches:CreateSection("Slowdown")
+
+local noSlowToggle = Punches:CreateToggle({
+	Name = "No Slow",
+	Default = false,
+	Callback = function(on)
+		PunchState.NoSlow = on
+		notify("No Slow", on and "Enabled" or "Disabled")
+	end,
+})
+reg(
+	Punches:CreateSlider({
+		Name = "Min Speed",
+		Min = 4,
+		Max = 40,
+		Default = PUNCH_DEFAULTS.MinSpeed,
+		Increment = 1,
+		Callback = function(v)
+			PunchState.MinSpeed = v
+		end,
+	}),
+	PUNCH_DEFAULTS.MinSpeed
+)
+reg(
+	Punches:CreateSlider({
+		Name = "Slow Window",
+		Min = 100,
+		Max = 2000,
+		Default = PUNCH_DEFAULTS.SlowWindowMs,
+		Increment = 50,
+		Suffix = " ms",
+		Callback = function(v)
+			PunchState.SlowWindowMs = v
+		end,
+	}),
+	PUNCH_DEFAULTS.SlowWindowMs
+)
+reg(
+	Punches:CreateToggle({
+		Name = "No Slow Always",
+		Default = PUNCH_DEFAULTS.NoSlowAlways,
+		Callback = function(on)
+			PunchState.NoSlowAlways = on
+		end,
+	}),
+	PUNCH_DEFAULTS.NoSlowAlways
+)
+Punches:CreateLabel("Keeps your WalkSpeed at Min Speed or higher for the Slow Window after each auto punch. Set Min Speed to your normal speed. No Slow Always applies it all the time")
+
+Window._connect(RunService.Heartbeat, function()
+	if not PunchState.NoSlow then
+		return
+	end
+	if not (PunchState.NoSlowAlways or os.clock() < PunchState.SlowUntil) then
+		return
+	end
+	local char = LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum and hum.Health > 0 and hum.WalkSpeed < PunchState.MinSpeed then
+		hum.WalkSpeed = PunchState.MinSpeed
+	end
+end)
+
+Punches:CreateSection("Punch Functions")
+Punches:CreateTextbox({
+	Name = "Punch Function",
+	Default = "auto",
+	Placeholder = "auto",
+	Callback = function(text)
+		local name = string.match(text, "^%s*(.-)%s*$")
+		PunchState.Method = (name == "" and "auto") or name
+	end,
+})
+Punches:CreateButton({
+	Name = "Scan Controller",
+	Callback = function()
+		if PunchState.Scan then
+			PunchState.Scan()
+		else
+			notify("Punches", "Combat modules are not loaded yet", 3)
+		end
+	end,
+})
+Punches:CreateLabel("auto tries common names. If nothing punches, press Scan, check Output, and type the right function names")
+
+Punches:CreateSection("Status")
+local punchLabel = Punches:CreateLabel("Punches thrown: 0")
+local ignoreLabel = Punches:CreateLabel("Ignored: 0")
+local detectLabel = Punches:CreateLabel("Last weave seen: none")
+local cdLabel = Punches:CreateLabel("Learned weave CD: none yet")
+local targetLabel = Punches:CreateLabel("Target: none")
+local hitLabel = Punches:CreateLabel("Hit rate: no data yet")
+
+----------------------------------------------------------------------
+-- TAB: LOCK
+----------------------------------------------------------------------
+local Lock = Window:CreateTab("Lock", "🎯")
+
+Lock:CreateSection("Lock On")
+
+local lockToggle = Lock:CreateToggle({
+	Name = "Lock On",
+	Default = false,
+	Callback = function(on)
+		LockState.Enabled = on
+		notify("Lock On", on and "Enabled" or "Disabled")
+	end,
+})
+Lock:CreateKeybind({
+	Name = "Lock Key",
+	Default = Enum.KeyCode.RightBracket,
+	Callback = function()
+		lockToggle:Set(not lockToggle:Get())
+	end,
+})
+Lock:CreateKeybind({
+	Name = "Switch Target Key",
+	Default = Enum.KeyCode.LeftBracket,
+	Callback = function()
+		LockState.Switch = true
+	end,
+})
+reg(
+	Lock:CreateSlider({
+		Name = "Lock Range",
+		Min = 5,
+		Max = 60,
+		Default = LOCK_DEFAULTS.Range,
+		Increment = 1,
+		Suffix = " studs",
+		Callback = function(v)
+			LockState.Range = v
+		end,
+	}),
+	LOCK_DEFAULTS.Range
+)
+reg(
+	Lock:CreateDropdown({
+		Name = "Lock Mode",
+		Options = { "Character", "Camera", "Both" },
+		Default = LOCK_DEFAULTS.Mode,
+		Callback = function(choice)
+			LockState.Mode = choice
+		end,
+	}),
+	LOCK_DEFAULTS.Mode
+)
+reg(
+	Lock:CreateSlider({
+		Name = "Smoothness",
+		Min = 0,
+		Max = 0.95,
+		Default = LOCK_DEFAULTS.Smooth,
+		Increment = 0.05,
+		Callback = function(v)
+			LockState.Smooth = v
+		end,
+	}),
+	LOCK_DEFAULTS.Smooth
+)
+reg(
+	Lock:CreateDropdown({
+		Name = "Lock Target",
+		Options = { "Nearest", "Lowest Health" },
+		Default = LOCK_DEFAULTS.TargetMode,
+		Callback = function(choice)
+			LockState.TargetMode = choice
+		end,
+	}),
+	LOCK_DEFAULTS.TargetMode
+)
+reg(
+	Lock:CreateToggle({
+		Name = "Highlight Target",
+		Default = LOCK_DEFAULTS.Highlight,
+		Callback = function(on)
+			LockState.Highlight = on
+		end,
+	}),
+	LOCK_DEFAULTS.Highlight
+)
+reg(
+	Lock:CreateToggle({
+		Name = "Ignore Friends",
+		Default = LOCK_DEFAULTS.IgnoreFriends,
+		Callback = function(on)
+			LockState.IgnoreFriends = on
+		end,
+	}),
+	LOCK_DEFAULTS.IgnoreFriends
+)
+Lock:CreateLabel("Character turns your body toward the target, Camera turns your view. The lock drops when the target leaves the range")
+
+Lock:CreateSection("Status")
+local lockLabel = Lock:CreateLabel("Locked: none")
+
+-- lock logic -----------------------------------------------------------
+local lockFriendCache = {}
+local lockHighlight = nil
+local lockSavedAutoRotate = nil
+local lockStatusClock = 0
+
+local function lockIsFriend(plr)
+	local cached = lockFriendCache[plr]
+	if cached == nil then
+		lockFriendCache[plr] = false
+		task.spawn(function()
+			local ok, res = pcall(function()
+				return LocalPlayer:IsFriendsWith(plr.UserId)
+			end)
+			lockFriendCache[plr] = ok and res == true
+		end)
+		return false
+	end
+	return cached
+end
+
+local function clearLockHighlight()
+	if lockHighlight then
+		lockHighlight:Destroy()
+		lockHighlight = nil
+	end
+end
+
+local function restoreAutoRotate()
+	if lockSavedAutoRotate ~= nil then
+		local char = LocalPlayer.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.AutoRotate = lockSavedAutoRotate
+		end
+		lockSavedAutoRotate = nil
+	end
+end
+
+local function stopLock()
+	LockState.Target = nil
+	clearLockHighlight()
+	restoreAutoRotate()
+	lockLabel:Set("Locked: none")
+end
+
+local function lockCandidates(root)
+	local list = {}
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer then
+			local char = plr.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			local tRoot = char and char:FindFirstChild("HumanoidRootPart")
+			if hum and tRoot and hum.Health > 0 then
+				local dist = (tRoot.Position - root.Position).Magnitude
+				if dist <= LockState.Range and not (LockState.IgnoreFriends and lockIsFriend(plr)) then
+					table.insert(list, { plr = plr, dist = dist, health = hum.Health })
+				end
+			end
+		end
+	end
+	local byHealth = LockState.TargetMode == "Lowest Health"
+	table.sort(list, function(a, b)
+		if byHealth then
+			return a.health < b.health
+		end
+		return a.dist < b.dist
+	end)
+	return list
+end
+
+Window._connect(Players.PlayerRemoving, function(plr)
+	lockFriendCache[plr] = nil
+	if LockState.Target == plr then
+		stopLock()
+	end
+end)
+
+Window._connect(RunService.RenderStepped, function(dt)
+	if not LockState.Enabled then
+		if LockState.Target or lockSavedAutoRotate ~= nil then
+			stopLock()
+		end
+		return
+	end
+
+	local char = LocalPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not root or not hum or hum.Health <= 0 then
+		return
+	end
+
+	-- keep the current target while it is alive and inside range (+20% so it does not flicker)
+	local target = LockState.Target
+	local tChar = target and target.Character
+	local tRoot = tChar and tChar:FindFirstChild("HumanoidRootPart")
+	local tHum = tChar and tChar:FindFirstChildOfClass("Humanoid")
+	local valid = tRoot ~= nil
+		and tHum ~= nil
+		and tHum.Health > 0
+		and (tRoot.Position - root.Position).Magnitude <= LockState.Range * 1.2
+
+	if not valid or LockState.Switch then
+		local list = lockCandidates(root)
+		local previous = LockState.Target
+		local pick = nil
+		for _, entry in ipairs(list) do
+			if not LockState.Switch or entry.plr ~= previous then
+				pick = entry.plr
+				break
+			end
+		end
+		if not pick and LockState.Switch and #list > 0 then
+			pick = list[1].plr
+		end
+		LockState.Switch = false
+		if pick ~= LockState.Target then
+			clearLockHighlight()
+		end
+		LockState.Target = pick
+		target = pick
+		tChar = target and target.Character
+		tRoot = tChar and tChar:FindFirstChild("HumanoidRootPart")
+	end
+
+	if not target or not tRoot then
+		clearLockHighlight()
+		restoreAutoRotate()
+		if os.clock() - lockStatusClock > 0.25 then
+			lockStatusClock = os.clock()
+			lockLabel:Set("Locked: none")
+		end
+		return
+	end
+
+	-- highlight
+	if LockState.Highlight then
+		if not lockHighlight or lockHighlight.Parent ~= tChar then
+			clearLockHighlight()
+			lockHighlight = Instance.new("Highlight")
+			lockHighlight.Name = "FrostLockHighlight"
+			lockHighlight.FillTransparency = 1
+			lockHighlight.OutlineColor = Theme.Accent
+			lockHighlight.OutlineTransparency = 0
+			lockHighlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+			lockHighlight.Parent = tChar
+		end
+	else
+		clearLockHighlight()
+	end
+
+	local alpha = 1 - (LockState.Smooth ^ (dt * 60))
+	local tPos = tRoot.Position
+	local mode = LockState.Mode
+
+	if mode == "Character" or mode == "Both" then
+		if lockSavedAutoRotate == nil then
+			lockSavedAutoRotate = hum.AutoRotate
+		end
+		hum.AutoRotate = false
+		local flat = Vector3.new(tPos.X, root.Position.Y, tPos.Z)
+		if (flat - root.Position).Magnitude > 0.05 then
+			root.CFrame = root.CFrame:Lerp(CFrame.lookAt(root.Position, flat), alpha)
+		end
+	else
+		restoreAutoRotate()
+	end
+
+	if mode == "Camera" or mode == "Both" then
+		local cam = workspace.CurrentCamera
+		if cam then
+			cam.CFrame = cam.CFrame:Lerp(CFrame.lookAt(cam.CFrame.Position, tPos), alpha)
+		end
+	end
+
+	if os.clock() - lockStatusClock > 0.25 then
+		lockStatusClock = os.clock()
+		lockLabel:Set(("Locked: %s  (%.0f studs)"):format(target.Name, (tPos - root.Position).Magnitude))
+	end
+end)
+
+----------------------------------------------------------------------
+-- TAB: NAME  (animated name hider, only you, only on your screen)
+----------------------------------------------------------------------
+local NameTab = Window:CreateTab("Name", "🎭")
+
+local CHARSETS = {
+	Symbols = ")$&;#(!*+-/?%=^~0123456789@_|:,.",
+	Letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ",
+	Mixed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789)$&;#(!*+-/?%=^~@_|",
+	Numbers = "0123456789",
+}
+
+NameTab:CreateSection("Hide My Name")
+
+local nameToggle = NameTab:CreateToggle({
+	Name = "Hide Name",
+	Default = false,
+	Callback = function(on)
+		NameState.Enabled = on
+		notify("Hide Name", on and "Enabled" or "Disabled")
+	end,
+})
+NameTab:CreateKeybind({
+	Name = "Hide Name Key",
+	Default = Enum.KeyCode.Home,
+	Callback = function()
+		nameToggle:Set(not nameToggle:Get())
+	end,
+})
+NameTab:CreateTextbox({
+	Name = "Custom Name",
+	Default = NAME_DEFAULTS.CustomName,
+	Placeholder = "--FrostRblx--",
+	Callback = function(text)
+		NameState.CustomName = (text ~= "" and text) or " "
+	end,
+})
+NameTab:CreateTextbox({
+	Name = "Name Tag Path",
+	Default = NAME_DEFAULTS.TagPath,
+	Placeholder = "NameTags.PlayerName.Stack.Player.Card.Label",
+	Callback = function(text)
+		local path = string.match(text, "^%s*(.-)%s*$")
+		path = (string.gsub(path, "^[Ww]orkspace%.", ""))
+		NameState.TagPath = (path ~= "" and path) or NAME_DEFAULTS.TagPath
+	end,
+})
+NameTab:CreateLabel("Path is relative to workspace. PlayerName is swapped for your own name. Default: NameTags.PlayerName.Stack.Player.Card.Label")
+reg(
+	NameTab:CreateDropdown({
+		Name = "Mode",
+		Options = { "Cycle", "Scramble Only", "Custom Only" },
+		Default = NAME_DEFAULTS.Mode,
+		Callback = function(choice)
+			NameState.Mode = choice
+		end,
+	}),
+	NAME_DEFAULTS.Mode
+)
+reg(
+	NameTab:CreateSlider({
+		Name = "Scramble For",
+		Min = 0.2,
+		Max = 5,
+		Default = NAME_DEFAULTS.ScrambleSec,
+		Increment = 0.1,
+		Suffix = " s",
+		Callback = function(v)
+			NameState.ScrambleSec = v
+		end,
+	}),
+	NAME_DEFAULTS.ScrambleSec
+)
+reg(
+	NameTab:CreateSlider({
+		Name = "Show Name For",
+		Min = 0.2,
+		Max = 5,
+		Default = NAME_DEFAULTS.CustomSec,
+		Increment = 0.1,
+		Suffix = " s",
+		Callback = function(v)
+			NameState.CustomSec = v
+		end,
+	}),
+	NAME_DEFAULTS.CustomSec
+)
+reg(
+	NameTab:CreateSlider({
+		Name = "Scramble Speed",
+		Min = 20,
+		Max = 300,
+		Default = NAME_DEFAULTS.SpeedMs,
+		Increment = 10,
+		Suffix = " ms",
+		Callback = function(v)
+			NameState.SpeedMs = v
+		end,
+	}),
+	NAME_DEFAULTS.SpeedMs
+)
+reg(
+	NameTab:CreateSlider({
+		Name = "Scramble Length",
+		Min = 4,
+		Max = 24,
+		Default = NAME_DEFAULTS.Length,
+		Increment = 1,
+		Callback = function(v)
+			NameState.Length = v
+		end,
+	}),
+	NAME_DEFAULTS.Length
+)
+reg(
+	NameTab:CreateDropdown({
+		Name = "Characters",
+		Options = { "Symbols", "Letters", "Mixed", "Numbers" },
+		Default = NAME_DEFAULTS.CharSet,
+		Callback = function(choice)
+			NameState.CharSet = choice
+		end,
+	}),
+	NAME_DEFAULTS.CharSet
+)
+reg(
+	NameTab:CreateToggle({
+		Name = "Decode Effect",
+		Default = NAME_DEFAULTS.Decode,
+		Callback = function(on)
+			NameState.Decode = on
+		end,
+	}),
+	NAME_DEFAULTS.Decode
+)
+reg(
+	NameTab:CreateToggle({
+		Name = "Hide Overhead Completely",
+		Default = NAME_DEFAULTS.HideOverhead,
+		Callback = function(on)
+			NameState.HideOverhead = on
+		end,
+	}),
+	NAME_DEFAULTS.HideOverhead
+)
+NameTab:CreateLabel("Only your own name changes, and only on your screen. Other players are never touched. Chat and the leaderboard are drawn by Roblox and cannot be changed")
+
+NameTab:CreateSection("Status")
+local nameLabel = NameTab:CreateLabel("Showing: nothing")
+local tagLabel = NameTab:CreateLabel("Name tag: not checked yet")
+
+-- name logic ------------------------------------------------------------
+local origText = setmetatable({}, { __mode = "k" }) -- [label] = { text, rich }
+local managed = {} -- labels currently being changed
+local savedHum = nil -- { hum, name, dist }
+local ownScramble = nil
+local nameStart = os.clock()
+local nameLastStep, nameLastScan, nameLastStatus = 0, 0, 0
+local nameApplied = false
+
+local function randomString(len)
+	local set = CHARSETS[NameState.CharSet] or CHARSETS.Symbols
+	local out = table.create(len)
+	for k = 1, len do
+		local r = math.random(#set)
+		out[k] = string.sub(set, r, r)
+	end
+	return table.concat(out)
+end
+
+local function decodeText(text, fraction)
+	local set = CHARSETS[NameState.CharSet] or CHARSETS.Symbols
+	local resolved = math.floor(fraction * #text)
+	local out = table.create(#text)
+	for k = 1, #text do
+		if k <= resolved then
+			out[k] = string.sub(text, k, k)
+		else
+			local r = math.random(#set)
+			out[k] = string.sub(set, r, r)
+		end
+	end
+	return table.concat(out)
+end
+
+-- workspace.NameTags.<you>.Stack.Player.Card.Label (path is editable)
+local function resolveTagLabel()
+	local node = workspace
+	for _, seg in ipairs(string.split(NameState.TagPath, ".")) do
+		local nextNode
+		if seg == "PlayerName" or seg == "{Player}" then
+			nextNode = node:FindFirstChild(LocalPlayer.Name)
+				or node:FindFirstChild(LocalPlayer.DisplayName)
+				or node:FindFirstChild(seg)
+		else
+			nextNode = node:FindFirstChild(seg)
+		end
+		if not nextNode then
+			return nil
+		end
+		node = nextNode
+	end
+	if node:IsA("TextLabel") or node:IsA("TextButton") or node:IsA("TextBox") then
+		return node
+	end
+	return node:FindFirstChildWhichIsA("TextLabel", true)
+end
+
+local function capture(label)
+	if not origText[label] then
+		origText[label] = { text = label.Text, rich = label.RichText }
+		table.insert(managed, label)
+		label.RichText = false -- so symbols are never read as rich text
+	end
+end
+
+-- finds every label that shows my name (name tag path + billboards on my character)
+local function scanLabels()
+	for idx = #managed, 1, -1 do
+		if not managed[idx].Parent then
+			table.remove(managed, idx)
+		end
+	end
+
+	local tag = resolveTagLabel()
+	if tag then
+		capture(tag)
+		tagLabel:Set("Name tag: found  (" .. tag:GetFullName() .. ")")
+	else
+		tagLabel:Set("Name tag: not found. Check the Name Tag Path")
+	end
+
+	local char = LocalPlayer.Character
+	if char then
+		for _, obj in ipairs(char:GetDescendants()) do
+			if (obj:IsA("TextLabel") or obj:IsA("TextButton")) and not origText[obj] and obj.Text ~= "" then
+				if obj:FindFirstAncestorWhichIsA("BillboardGui") then
+					if
+						string.find(obj.Text, LocalPlayer.Name, 1, true)
+						or string.find(obj.Text, LocalPlayer.DisplayName, 1, true)
+					then
+						capture(obj)
+					end
+				end
+			end
+		end
+	end
+end
+
+local function applyName(text)
+	local char = LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		if not savedHum or savedHum.hum ~= hum then
+			savedHum = { hum = hum, name = hum.DisplayName, dist = hum.DisplayDistanceType }
+		end
+		hum.DisplayName = text
+		hum.DisplayDistanceType = NameState.HideOverhead and Enum.HumanoidDisplayDistanceType.None or savedHum.dist
+	end
+	for _, label in ipairs(managed) do
+		if label.Parent then
+			label.Text = text
+		end
+	end
+end
+
+local function restoreNames()
+	if savedHum then
+		if savedHum.hum.Parent then
+			savedHum.hum.DisplayName = savedHum.name
+			savedHum.hum.DisplayDistanceType = savedHum.dist
+		end
+		savedHum = nil
+	end
+	for _, label in ipairs(managed) do
+		local original = origText[label]
+		if original and label.Parent then
+			label.Text = original.text
+			label.RichText = original.rich
+		end
+		origText[label] = nil
+	end
+	table.clear(managed)
+	nameApplied = false
+end
+
+Window._connect(RunService.Heartbeat, function()
+	if not NameState.Enabled then
+		if nameApplied then
+			restoreNames()
+			nameLabel:Set("Showing: nothing")
+		end
+		return
+	end
+	nameApplied = true
+
+	local now = os.clock()
+	if now - nameLastScan > 0.5 then
+		nameLastScan = now
+		scanLabels()
+	end
+	local step = now - nameLastStep >= NameState.SpeedMs / 1000
+	if step then
+		nameLastStep = now
+	end
+
+	-- which phase of the cycle are we in?
+	local phase, sinceCustom = "scramble", 0
+	if NameState.Mode == "Custom Only" then
+		phase, sinceCustom = "custom", 99
+	elseif NameState.Mode == "Cycle" then
+		local t = (now - nameStart) % (NameState.ScrambleSec + NameState.CustomSec)
+		if t >= NameState.ScrambleSec then
+			phase, sinceCustom = "custom", t - NameState.ScrambleSec
+		end
+	end
+
+	local text
+	if phase == "custom" then
+		text = NameState.CustomName
+		if NameState.Decode and sinceCustom < 0.35 then
+			text = decodeText(text, sinceCustom / 0.35)
+		end
+	else
+		if step or not ownScramble then
+			ownScramble = randomString(NameState.Length)
+		end
+		text = ownScramble
+	end
+
+	applyName(text)
+
+	if now - nameLastStatus > 0.25 then
+		nameLastStatus = now
+		nameLabel:Set("Showing: " .. text)
+	end
+end)
+
+----------------------------------------------------------------------
+-- TAB: TUNING
+----------------------------------------------------------------------
+local Tuning = Window:CreateTab("Tuning", "🎛️")
+
+Tuning:CreateSection("Direction")
+
+reg(
+	Tuning:CreateDropdown({
+		Name = "Direction",
+		Options = { "Auto", "Left", "Right", "Back" },
+		Default = DEFAULTS.Direction,
+		Callback = function(choice)
+			WeaveState.Direction = choice
+		end,
+	}),
+	DEFAULTS.Direction
+)
+reg(
+	Tuning:CreateToggle({
+		Name = "Swap M1 Sides",
+		Default = DEFAULTS.SwapM1,
+		Callback = function(on)
+			WeaveState.SwapM1 = on
+		end,
+	}),
+	DEFAULTS.SwapM1
+)
+reg(
+	Tuning:CreateToggle({
+		Name = "Swap Heavy Sides",
+		Default = DEFAULTS.SwapHeavy,
+		Callback = function(on)
+			WeaveState.SwapHeavy = on
+		end,
+	}),
+	DEFAULTS.SwapHeavy
+)
+
+Tuning:CreateSection("Timing")
+
+reg(
+	Tuning:CreateSlider({
+		Name = "Grab Ms",
+		Min = -200,
+		Max = 200,
+		Default = DEFAULTS.GrabMs,
+		Increment = 5,
+		Suffix = " ms",
+		Callback = function(v)
+			WeaveState.GrabMs = v
+		end,
+	}),
+	DEFAULTS.GrabMs
+)
+reg(
+	Tuning:CreateSlider({
+		Name = "Timing Bias",
+		Min = 0,
+		Max = 1,
+		Default = DEFAULTS.Bias,
+		Increment = 0.05,
+		Callback = function(v)
+			WeaveState.Bias = v
+		end,
+	}),
+	DEFAULTS.Bias
+)
+reg(
+	Tuning:CreateToggle({
+		Name = "Ping Compensation",
+		Default = DEFAULTS.UsePing,
+		Callback = function(on)
+			WeaveState.UsePing = on
+		end,
+	}),
+	DEFAULTS.UsePing
+)
+
+Tuning:CreateSection("Detection")
+
+reg(
+	Tuning:CreateSlider({
+		Name = "Facing Threshold",
+		Min = -1,
+		Max = 1,
+		Default = DEFAULTS.Facing,
+		Increment = 0.05,
+		Callback = function(v)
+			WeaveState.Facing = v
+		end,
+	}),
+	DEFAULTS.Facing
+)
+Tuning:CreateLabel("Lower = reacts to attackers facing you less directly")
+reg(
+	Tuning:CreateSlider({
+		Name = "Knock Distance",
+		Min = 0,
+		Max = 10,
+		Default = DEFAULTS.KnockDist,
+		Increment = 1,
+		Suffix = " studs",
+		Callback = function(v)
+			WeaveState.KnockDist = v
+		end,
+	}),
+	DEFAULTS.KnockDist
+)
+
+----------------------------------------------------------------------
+-- TAB: VISUALS  (range ring)
+----------------------------------------------------------------------
+local Visuals = Window:CreateTab("Visuals", "👁️")
+
+local RING_COLORS = {
+	Ice = Theme.Accent,
+	Violet = Theme.Accent2,
+	Red = Color3.fromRGB(255, 105, 125),
+	Green = Color3.fromRGB(120, 255, 170),
+}
+local ringOn = false
+local ringColor = "Ice"
+local ringSource = "Weave Range"
+local ring = nil
+local ringParams = RaycastParams.new()
+ringParams.FilterType = Enum.RaycastFilterType.Exclude
+
+local function destroyRing()
+	if ring then
+		ring:Destroy()
+		ring = nil
+	end
+end
+
+local function makeRing()
+	ring = Instance.new("Part")
+	ring.Name = "FrostRangeRing"
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.CanQuery = false
+	ring.CanTouch = false
+	ring.CastShadow = false
+	ring.Material = Enum.Material.Neon
+	ring.Transparency = 0.82
+	ring.Parent = workspace
+end
+
+Window._connect(RunService.Heartbeat, function()
+	if not ringOn then
+		if ring then
+			destroyRing()
+		end
+		return
+	end
+	local char = LocalPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+	if not ring then
+		makeRing()
+	end
+	ringParams.FilterDescendantsInstances = { char, ring }
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -12, 0), ringParams)
+	local y = hit and (hit.Position.Y + 0.1) or (root.Position.Y - 3)
+	local radius = WeaveState.Range
+	if ringSource == "Punch Range" then
+		radius = PunchState.Range
+	elseif ringSource == "Lock Range" then
+		radius = LockState.Range
+	end
+	local diameter = radius * 2
+	ring.Color = RING_COLORS[ringColor] or Theme.Accent
+	ring.Size = Vector3.new(0.15, diameter, diameter)
+	ring.CFrame = CFrame.new(root.Position.X, y, root.Position.Z) * CFrame.Angles(0, 0, math.rad(90))
+end)
+
+Visuals:CreateSection("Range Ring")
+local ringToggle = Visuals:CreateToggle({
+	Name = "Show Range Ring",
+	Default = false,
+	Callback = function(on)
+		ringOn = on
+	end,
+})
+Visuals:CreateDropdown({
+	Name = "Ring Color",
+	Options = { "Ice", "Violet", "Red", "Green" },
+	Default = "Ice",
+	Callback = function(choice)
+		ringColor = choice
+	end,
+})
+Visuals:CreateDropdown({
+	Name = "Ring Shows",
+	Options = { "Weave Range", "Punch Range", "Lock Range" },
+	Default = "Weave Range",
+	Callback = function(choice)
+		ringSource = choice
+	end,
+})
+Visuals:CreateLabel("The ring follows the slider of whichever range you pick, so you can see it live")
+
+----------------------------------------------------------------------
+-- TAB: MISC
+----------------------------------------------------------------------
+local Misc = Window:CreateTab("Misc", "✨")
+
+Misc:CreateSection("Gameplay")
+
+local noPauseToggle = Misc:CreateToggle({
+	Name = "No Gameplay Pause",
+	Default = false,
+	Callback = function(on)
+		MiscState.NoPause = on
+		notify("No Gameplay Pause", on and "Enabled" or "Disabled")
+	end,
+})
+Misc:CreateTextbox({
+	Name = "Pause GUI Name",
+	Default = MISC_DEFAULTS.PauseWord,
+	Placeholder = "GameplayPaused",
+	Callback = function(text)
+		local word = string.lower(string.match(text, "^%s*(.-)%s*$"))
+		MiscState.PauseWord = (word ~= "" and word) or MISC_DEFAULTS.PauseWord
+	end,
+})
+local pauseLabel = Misc:CreateLabel("Gameplay: running")
+Misc:CreateLabel("Clears the paused flag when the engine allows it and hides any game GUI whose name contains the word above. Roblox's own streaming pause cannot be cleared from a normal LocalScript")
+
+Misc:CreateSection("Display")
+
+local hudToggle = Misc:CreateToggle({
+	Name = "Stats HUD",
+	Default = false,
+	Callback = function(on)
+		MiscState.HUD = on
+	end,
+})
+local fovToggle = Misc:CreateToggle({
+	Name = "Custom FOV",
+	Default = false,
+	Callback = function(on)
+		MiscState.FovOn = on
+	end,
+})
+reg(
+	Misc:CreateSlider({
+		Name = "Field of View",
+		Min = 40,
+		Max = 120,
+		Default = MISC_DEFAULTS.Fov,
+		Increment = 1,
+		Suffix = "°",
+		Callback = function(v)
+			MiscState.Fov = v
+		end,
+	}),
+	MISC_DEFAULTS.Fov
+)
+
+-- misc logic -------------------------------------------------------------
+local hiddenPauseGuis = {} -- [Instance] = was visible
+local pauseClock = 0
+local pauseCleared = nil
+local hud = nil
+local hudClock = 0
+local fpsAvg = 60
+local origFov = nil
+
+local function restorePauseGuis()
+	for obj in pairs(hiddenPauseGuis) do
+		if obj.Parent then
+			if obj:IsA("ScreenGui") then
+				obj.Enabled = true
+			else
+				obj.Visible = true
+			end
+		end
+		hiddenPauseGuis[obj] = nil
+	end
+end
+
+local function restoreMisc()
+	restorePauseGuis()
+	if hud then
+		hud:Destroy()
+		hud = nil
+	end
+	if origFov then
+		local cam = workspace.CurrentCamera
+		if cam then
+			cam.FieldOfView = origFov
+		end
+		origFov = nil
+	end
+end
+
+Window._connect(RunService.Heartbeat, function(dt)
+	if not MiscState.NoPause then
+		if next(hiddenPauseGuis) then
+			restorePauseGuis()
+			pauseLabel:Set("Gameplay: running")
+		end
+		return
+	end
+
+	-- 1) clear the paused flag if the engine lets a script do it
+	local paused = false
+	pcall(function()
+		paused = workspace.GameplayPaused
+	end)
+	if paused then
+		pauseCleared = pcall(function()
+			workspace.GameplayPaused = false
+		end)
+	end
+
+	-- 2) hide any game GUI that looks like a pause overlay
+	pauseClock += dt
+	if pauseClock >= 0.5 then
+		pauseClock = 0
+		local hiddenNow = 0
+		for _, obj in ipairs(PlayerGui:GetDescendants()) do
+			local isScreen = obj:IsA("ScreenGui")
+			if (isScreen or obj:IsA("GuiObject")) and string.find(string.lower(obj.Name), MiscState.PauseWord, 1, true) then
+				if not (Window.Gui and obj:IsDescendantOf(Window.Gui)) then
+					local shown = (isScreen and obj.Enabled) or (not isScreen and obj.Visible)
+					if shown then
+						hiddenPauseGuis[obj] = true
+						if isScreen then
+							obj.Enabled = false
+						else
+							obj.Visible = false
+						end
+					end
+				end
+			end
+		end
+		for _ in pairs(hiddenPauseGuis) do
+			hiddenNow += 1
+		end
+		local state = paused and "paused by the engine" or "running"
+		if paused and pauseCleared == false then
+			state = state .. " (a script cannot clear it)"
+		end
+		pauseLabel:Set(("Gameplay: %s  |  hidden pause GUIs: %d"):format(state, hiddenNow))
+	end
+end)
+
+Window._connect(RunService.RenderStepped, function(dt)
+	if dt > 0 then
+		fpsAvg += (1 / dt - fpsAvg) * 0.1
+	end
+
+	-- custom FOV
+	local cam = workspace.CurrentCamera
+	if cam then
+		if MiscState.FovOn then
+			if origFov == nil then
+				origFov = cam.FieldOfView
+			end
+			cam.FieldOfView = MiscState.Fov
+		elseif origFov then
+			cam.FieldOfView = origFov
+			origFov = nil
+		end
+	end
+
+	-- stats HUD
+	if not MiscState.HUD then
+		if hud then
+			hud:Destroy()
+			hud = nil
+		end
+		return
+	end
+	if not hud and Window.Gui then
+		hud = Create("TextLabel", {
+			Name = "FrostHud",
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0, 10),
+			Size = UDim2.fromOffset(0, 26),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundColor3 = Theme.Surface,
+			BackgroundTransparency = 0.2,
+			BorderSizePixel = 0,
+			Font = Enum.Font.GothamMedium,
+			Text = "",
+			TextColor3 = Theme.Accent,
+			TextSize = 12,
+			ZIndex = 60,
+			Parent = Window.Gui,
+		}, {
+			Corner(8),
+			Stroke(Theme.Stroke, 1, 0.5),
+			Create("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }),
+		})
+	end
+	hudClock += dt
+	if hud and hudClock >= 0.25 then
+		hudClock = 0
+		local base = PingState.Auto and PingState.EmaMs or PingState.ManualMs
+		hud.Text = ("FPS %d   |   Ping %d ms   |   Weaves %d   |   Punches %d"):format(
+			math.floor(fpsAvg + 0.5),
+			math.floor(math.max(base + PingState.OffsetMs, 0) + 0.5),
+			WeaveState.Count,
+			PunchState.Count
+		)
+	end
+end)
+
+----------------------------------------------------------------------
+-- TAB: SETTINGS
+----------------------------------------------------------------------
+local Settings = Window:CreateTab("Settings", "⚙️")
+
+Settings:CreateSection("Interface")
+Settings:CreateKeybind({
+	Name = "Toggle UI Key",
+	Default = Enum.KeyCode.RightShift,
+	OnChanged = function(key)
+		Window:SetToggleKey(key)
+		notify("Keybind", "UI key set to " .. key.Name, 3)
+	end,
+})
+Settings:CreateToggle({
+	Name = "Notifications",
+	Default = true,
+	Callback = function(on)
+		WeaveState.Notify = on
+	end,
+})
+Settings:CreateToggle({
+	Name = "Debug Output",
+	Default = false,
+	Callback = function(on)
+		WeaveState.Debug = on
+	end,
+})
+
+Settings:CreateSection("Manage")
+local function panic()
+	local previous = WeaveState.Notify
+	WeaveState.Notify = false
+	weaveToggle:Set(false)
+	punchToggle:Set(false)
+	noSlowToggle:Set(false)
+	lockToggle:Set(false)
+	nameToggle:Set(false)
+	ringToggle:Set(false)
+	noPauseToggle:Set(false)
+	fovToggle:Set(false)
+	hudToggle:Set(false)
+	WeaveState.Notify = previous
+	notify("Panic", "All features switched off", 3)
+end
+Settings:CreateKeybind({
+	Name = "Panic Key",
+	Default = Enum.KeyCode.End,
+	Callback = panic,
+})
+Settings:CreateButton({
+	Name = "Panic (Disable All)",
+	Callback = panic,
+})
+Settings:CreateButton({
+	Name = "Reset to Defaults",
+	Callback = function()
+		for _, item in ipairs(resettable) do
+			item.obj:Set(item.value)
+		end
+		notify("Settings", "Everything reset to defaults", 3)
+	end,
+})
+Settings:CreateButton({
+	Name = "Destroy UI",
+	Callback = function()
+		Window:Destroy()
+	end,
+})
+Settings:CreateLabel("FrostRblx Ui v" .. FrostRblx.Version)
+
+-- closing / destroying the UI also switches Weave off and removes the ring
+local baseDestroy = Window.Destroy
+function Window:Destroy()
+	WeaveState.Enabled = false
+	PunchState.Enabled = false
+	PunchState.NoSlow = false
+	LockState.Enabled = false
+	NameState.Enabled = false
+	MiscState.NoPause = false
+	MiscState.HUD = false
+	MiscState.FovOn = false
+	ringOn = false
+	stopLock()
+	restoreNames()
+	restoreMisc()
+	destroyRing()
+	baseDestroy(self)
+end
+
+----------------------------------------------------------------------
+-- Weave logic (your script, driven by the settings above)
+----------------------------------------------------------------------
+local function startWeave()
+	local RS = game:GetService("ReplicatedStorage")
+	local PL = game:GetService("Players")
+	local STA = game:GetService("Stats")
+	local lp = PL.LocalPlayer
+
+	local KNW = {
+		["Basic"] = true,
+		["Martial Artist"] = true,
+		["Skilled Fighter"] = true,
+		["Peak A Boo"] = true,
+		["Street Fighter"] = true,
+		["Kung Fu"] = true,
+	}
+
+	local DIRS = {
+		["Street Fighter"] = {
+			M1 = { [4] = "back" },
+			Heavy = { [2] = "back" },
+		},
+		["Martial Artist"] = {
+			Heavy = { [2] = "back" },
+		},
+	}
+
+	local DIR = {
+		left = 1,
+		right = 2,
+		back = 3,
+	}
+	local DIR_NAMES = { [1] = "Left", [2] = "Right", [3] = "Back" }
+
+	local KNM = {
+		[1] = "M1",
+		[2] = "Heavy",
+	}
+
+	local function req(obj)
+		if not obj then
+			return nil
+		end
+		local suc, res = pcall(require, obj)
+		if suc then
+			return res
+		end
+		return nil
+	end
+
+	local shr = RS:WaitForChild("Shared")
+	local sty = req(shr:WaitForChild("Styles"))
+	local cfg = req(shr:WaitForChild("Config"))
+	local pdt = req(shr:FindFirstChild("PlayerData"))
+
+	local ctl = lp:WaitForChild("PlayerScripts"):WaitForChild("Client"):WaitForChild("Controllers")
+	local cmb = req(ctl:WaitForChild("CombatController"))
+	local crc = req(ctl:WaitForChild("CharacterReplicationController"))
+
+	if not sty or not cmb or not crc then
+		return false
+	end
+
+	local wvc = cfg and cfg.Combat and cfg.Combat.Weave or {}
+	local TIM = wvc.Time or 0.25
+	local grb = cfg and cfg.Combat and cfg.Combat.Grab or {}
+
+	local function gGrb(knd)
+		if knd == 2 then
+			local win = grb.Dive and grb.Dive.Window
+			return win and win[1] or 0.199
+		end
+		local win = grb.Window
+		return win and win[1] or 0.2
+	end
+
+	local function fRem()
+		local pkt = req(shr:FindFirstChild("Packets"))
+		if pkt and pkt.CombatSwung then
+			return pkt
+		end
+		local cdc = RS:FindFirstChild("CharacterCodec", true)
+		while not cdc do
+			task.wait(0.5)
+			cdc = RS:FindFirstChild("CharacterCodec", true)
+		end
+		for _, mod in cdc.Parent:GetChildren() do
+			if mod:IsA("ModuleScript") and mod ~= cdc and mod.Name ~= "Config" then
+				local res = req(mod)
+				if type(res) == "table" and res.CombatSwung then
+					return res
+				end
+			end
+		end
+		return nil
+	end
+
+	-- automatic ping (smoothed) + offset, in seconds. Set up in Main > Ping
+	local function gPng()
+		local ms = PingState.Auto and PingState.EmaMs or PingState.ManualMs
+		return math.max(ms + PingState.OffsetMs, 0) / 1000
+	end
+
+	local function gRt(plr)
+		return plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+	end
+
+	local function gMdl(id)
+		local suc, res = pcall(crc.getModel, id)
+		if suc then
+			return res
+		end
+		return nil
+	end
+
+	local function gMe()
+		local suc, res = pcall(crc.getLocal)
+		if suc and res then
+			return res.id
+		end
+		return nil
+	end
+
+	local function gPos(id, mdl)
+		local suc, rem = pcall(crc.getRemote, id)
+		if suc and rem and rem.x then
+			return Vector3.new(rem.x, rem.y, rem.z)
+		end
+		local rot = mdl and mdl:FindFirstChild("HumanoidRootPart")
+		return rot and rot.Position or nil
+	end
+
+	local function gSty(plr)
+		local nam = nil
+		if pdt and pdt.get then
+			local suc, res = pcall(pdt.get, plr, "Style")
+			if suc then
+				nam = res
+			end
+		end
+		if not nam then
+			local dat = plr:FindFirstChild("Data")
+			local val = dat and dat:FindFirstChild("Style")
+			if val then
+				nam = val.Value
+			end
+		end
+		if nam and sty.exists(nam) then
+			return nam
+		end
+		return sty.Default
+	end
+
+	-- anti team: who has swung at me recently
+	local attackers = {} -- [Player] = { t = time, pos = Vector3 }
+
+	local function gangCount()
+		local now = os.clock()
+		local mrt = gRt(lp)
+		local n = 0
+		if not mrt then
+			return 0
+		end
+		for plr, a in pairs(attackers) do
+			if
+				plr.Parent
+				and now - a.t < 1.5
+				and (a.pos - mrt.Position).Magnitude <= WeaveState.GangRange
+			then
+				n += 1
+			end
+		end
+		return n
+	end
+
+	-- facing is relaxed while others are attacking too (flankers often are not facing you)
+	local function facingNeeded()
+		if WeaveState.AntiTeam and gangCount() >= 1 then
+			return math.min(WeaveState.Facing, WeaveState.GangFacing)
+		end
+		return WeaveState.Facing
+	end
+
+	local function isFcg(mdl, apos)
+		local mrt = gRt(lp)
+		local rot = mdl:FindFirstChild("HumanoidRootPart")
+		if not mrt or not rot then
+			return false
+		end
+		local dir = mrt.Position - apos
+		if dir.Magnitude < 0.01 then
+			return true
+		end
+		return rot.CFrame.LookVector:Dot(dir.Unit) >= facingNeeded()
+	end
+
+	local function inRng(apos, ext)
+		local mrt = gRt(lp)
+		if not mrt or not apos then
+			return false
+		end
+		local bonus = (WeaveState.AntiTeam and gangCount() >= 1) and WeaveState.GangRangeBonus or 0
+		return (apos - mrt.Position).Magnitude <= WeaveState.Range + bonus + ext
+	end
+
+	local function gStarts(stl, knm, idx)
+		local ent = sty.get(stl) or sty.get(sty.Default)
+		local wns = ent.windows[knm]
+		local lst = wns and (wns[idx] or wns[#wns])
+		local spd = math.max(ent.stats.Speed or 1, 0.2)
+		local res = {}
+		if not lst then
+			return res
+		end
+		for pos = 1, #lst, 2 do
+			table.insert(res, lst[pos] / spd)
+		end
+		return res
+	end
+
+	local function sFrI(idx, swp)
+		local odd = (idx % 2) == 1
+		if swp then
+			odd = not odd
+		end
+		return odd and 1 or 2
+	end
+
+	local function gDir(stl, knm, idx, swp)
+		local ovr = DIRS[stl] and DIRS[stl][knm] and DIRS[stl][knm][idx]
+		if ovr then
+			return DIR[ovr]
+		end
+		local mov = sty.moveOf(stl, knm, idx)
+		if mov and (mov.lunge or mov.finish) then
+			return 3
+		end
+		if not KNW[stl] and mov and mov.knock then
+			local kno = mov.knock
+			if kno.way == "Away" and (kno.distance or 0) >= WeaveState.KnockDist then
+				return 3
+			end
+		end
+		return sFrI(idx, swp)
+	end
+
+	-- toggle is checked here too, so queued weaves stop when it is switched off
+	local function dge(way)
+		if not WeaveState.Enabled then
+			return
+		end
+		if not cmb.canAct() then
+			return
+		end
+		local ok = pcall(cmb.weave, way)
+		if ok then
+			WeaveState.Count += 1
+			local dirName = DIR_NAMES[way] or "?"
+			countLabel:Set("Weaves fired: " .. WeaveState.Count)
+			lastLabel:Set("Last: " .. dirName .. "  <-  " .. WeaveState.LastAttack)
+			if WeaveState.Debug then
+				print(("[FrostRblx] weave %s  <-  %s"):format(dirName, WeaveState.LastAttack))
+			end
+		end
+	end
+
+	-- anti team: pick the weave side that moves you away from the whole group
+	local function escapeWay()
+		local mrt = gRt(lp)
+		if not mrt then
+			return nil
+		end
+		local now = os.clock()
+		local sum, n = Vector3.zero, 0
+		for plr, a in pairs(attackers) do
+			if plr.Parent and now - a.t < 1.5 then
+				local root = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+				local pos = root and root.Position or a.pos
+				local away = mrt.Position - pos
+				away = Vector3.new(away.X, 0, away.Z)
+				if away.Magnitude > 0.01 then
+					sum += away.Unit * (1 / math.max(away.Magnitude, 1))
+					n += 1
+				end
+			end
+		end
+		if n < 2 then
+			return nil
+		end
+		local localAway = mrt.CFrame:VectorToObjectSpace(sum)
+		if localAway.Magnitude < 0.001 then
+			return nil
+		end
+		if localAway.Z > 0 and math.abs(localAway.Z) >= math.abs(localAway.X) then
+			return 3 -- attackers are in front: back away
+		end
+		if math.abs(localAway.X) < 0.001 then
+			return nil
+		end
+		return localAway.X > 0 and 2 or 1 -- right / left
+	end
+
+	-- anti team: hits that land together share ONE weave placed in the middle of them
+	local slots = {}
+
+	local function addPlan(hitAt, prio, way, apos, off)
+		for _, s in ipairs(slots) do
+			if not s.done and math.abs(hitAt - s.center) <= WeaveState.ClusterMs / 1000 then
+				s.center = (s.center * s.hits + hitAt) / (s.hits + 1)
+				s.hits += 1
+				if prio > s.prio then
+					s.prio, s.way, s.apos = prio, way, apos
+				end
+				return
+			end
+		end
+		table.insert(slots, { center = hitAt, hits = 1, prio = prio, way = way, apos = apos, off = off, done = false })
+	end
+
+	local gangClock = 0
+	Window._connect(RunService.Heartbeat, function(dt)
+		gangClock += dt
+		if gangClock >= 0.25 then
+			gangClock = 0
+			gangLabel:Set(("Attackers nearby: %d"):format(gangCount()))
+		end
+		if #slots == 0 then
+			return
+		end
+		local now = os.clock()
+		local png = WeaveState.UsePing and gPng() or 0
+		for idx = #slots, 1, -1 do
+			local s = slots[idx]
+			if s.done then
+				if now - s.center > 1 then
+					table.remove(slots, idx)
+				end
+			elseif now >= s.center - TIM * WeaveState.Bias - png - s.off then
+				s.done = true
+				if inRng(s.apos, 3) then
+					local way = s.way
+					if WeaveState.SmartDirection and way ~= 3 and gangCount() >= WeaveState.GangSize then
+						way = escapeWay() or way
+					end
+					dge(way)
+					if s.hits > 1 then
+						WeaveState.Covered += s.hits - 1
+						coveredLabel:Set("Extra hits covered by a shared weave: " .. WeaveState.Covered)
+					end
+				end
+			end
+		end
+	end)
+
+	local function sched(apos, lst, way, offSec, prio)
+		local png = WeaveState.UsePing and gPng() or 0
+		local latest = 0
+		local now = os.clock()
+		for _, tim in lst do
+			local wtt = tim - TIM * WeaveState.Bias - png - offSec
+			latest = math.max(latest, wtt)
+			if WeaveState.AntiTeam then
+				addPlan(now + tim, prio or 1, way, apos, offSec)
+			elseif wtt <= 0 then
+				dge(way)
+			else
+				task.delay(wtt, function()
+					if inRng(apos, 3) then
+						dge(way)
+					end
+				end)
+			end
+		end
+		return latest
+	end
+
+	local lEv = {}
+	local function dup(key)
+		local now = os.clock()
+		local lst = lEv[key]
+		lEv[key] = now
+		return lst ~= nil and now - lst < 0.05
+	end
+
+	local rms = fRem()
+	if not rms then
+		return false
+	end
+
+	rms.CombatSwung:listen(function(dat)
+		if not WeaveState.Enabled then
+			return
+		end
+		local me = gMe()
+		if me and dat.entity == me then
+			return
+		end
+		local knm = KNM[dat.kind]
+		if not knm then
+			return
+		end
+		if knm == "M1" and not WeaveState.WeaveM1 then
+			return
+		end
+		if knm == "Heavy" and not WeaveState.WeaveHeavy then
+			return
+		end
+		local mdl = gMdl(dat.entity)
+		if not mdl then
+			return
+		end
+		local plr = PL:GetPlayerFromCharacter(mdl)
+		if plr == lp then
+			return
+		end
+		local apos = gPos(dat.entity, mdl)
+		if not apos or not inRng(apos, 0) or not isFcg(mdl, apos) then
+			return
+		end
+		if dup(tostring(dat.entity) .. knm .. dat.index .. tostring(dat.pitch)) then
+			return
+		end
+		local stl = plr and gSty(plr) or sty.Default
+
+		local swap
+		if dat.kind == 1 then
+			swap = WeaveState.SwapM1
+		else
+			swap = WeaveState.SwapHeavy
+		end
+		local way
+		if WeaveState.Direction ~= "Auto" then
+			way = DIR[string.lower(WeaveState.Direction)]
+		else
+			way = gDir(stl, knm, dat.index, swap)
+		end
+
+		WeaveState.LastAttack = stl .. " " .. knm .. " #" .. tostring(dat.index)
+		if plr then
+			attackers[plr] = { t = os.clock(), pos = apos }
+		end
+		local latest = sched(apos, gStarts(stl, knm, dat.index), way, WeaveState.OffsetMs / 1000, (dat.kind == 2) and 3 or 1)
+		if plr then
+			WeaveState.Threat[plr] = os.clock() + math.max(latest, 0) + PunchState.HoldMs / 1000
+		end
+	end)
+
+	rms.GrabTried:listen(function(dat)
+		if not WeaveState.Enabled or not WeaveState.WeaveGrab then
+			return
+		end
+		local me = gMe()
+		if me and dat.id == me then
+			return
+		end
+		local mdl = gMdl(dat.id)
+		if not mdl then
+			return
+		end
+		local gplr = PL:GetPlayerFromCharacter(mdl)
+		if gplr == lp then
+			return
+		end
+		local apos = gPos(dat.id, mdl)
+		if not apos or not inRng(apos, 0) or not isFcg(mdl, apos) then
+			return
+		end
+		if dup("grab" .. tostring(dat.id)) then
+			return
+		end
+		WeaveState.LastAttack = "Grab"
+		if gplr then
+			attackers[gplr] = { t = os.clock(), pos = apos }
+		end
+		local latest = sched(apos, { gGrb(dat.kind) }, 3, WeaveState.GrabMs / 1000, 2)
+		if gplr then
+			WeaveState.Threat[gplr] = os.clock() + math.max(latest, 0) + PunchState.HoldMs / 1000
+		end
+	end)
+
+	------------------------------------------------------------------
+	-- Punches: auto punch with weave prediction, counters, combos and adaptive timing
+	------------------------------------------------------------------
+	local M1_NAMES = {
+		"m1", "M1", "attack", "Attack", "punch", "Punch",
+		"swing", "Swing", "light", "lightAttack", "basic", "click", "Click",
+	}
+	local WEAVE_WORDS = { "weav", "dodg", "evad", "sidestep" }
+	local BLOCK_WORDS = { "block", "guard", "parry" }
+	local DOWN_WORDS = { "ragdoll", "knocked", "downed" }
+
+	local info = {} -- [Player] = weave tracking for that target
+	local friendCache = {}
+	local lastPacketLog = {}
+	local pendings = {} -- punches waiting to be judged as hit / whiff
+	local warnedNoFn = false
+	local nextPunch = 0
+	local lastIgnoreCount = 0
+	local labelClock = 0
+	local comboCount = 0
+	local hitStreak, whiffStreak = 0, 0
+	local learnHooked = false
+
+	local function getInfo(plr)
+		local entry = info[plr]
+		if not entry then
+			entry = {
+				weaveUntil = 0, -- until when they count as weaving
+				lastWeave = -math.huge, -- when their last weave started
+				cd = nil, -- learned weave cooldown (seconds)
+				predictUntil = 0, -- until when a weave is predicted
+				prevSpeed = 0,
+				punishedFor = nil, -- lastWeave value we already punished
+				counteredFor = nil, -- swing-end time we already countered
+				pos = nil,
+				t = 0,
+			}
+			info[plr] = entry
+		end
+		return entry
+	end
+
+	local function hasWord(text, words)
+		local lower = string.lower(text)
+		for _, word in ipairs(words) do
+			if string.find(lower, word, 1, true) then
+				return true
+			end
+		end
+		return false
+	end
+
+	-- looks at a character's animations / attributes for any of the words
+	local function charFlag(char, words)
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		local animator = hum and hum:FindFirstChildOfClass("Animator")
+		if animator then
+			for _, track in animator:GetPlayingAnimationTracks() do
+				if hasWord(track.Name, words) then
+					return true, "animation"
+				end
+			end
+		end
+		for attr, value in pairs(char:GetAttributes()) do
+			if value == true and hasWord(attr, words) then
+				return true, "attribute"
+			end
+		end
+		return false
+	end
+
+	-- called whenever any detection method sees a weave
+	local function markWeaving(plr, method)
+		local now = os.clock()
+		local entry = getInfo(plr)
+		if entry.weaveUntil < now then
+			-- a new weave started: learn their cooldown from the gap since the last one
+			if entry.lastWeave > 0 then
+				local gap = now - entry.lastWeave
+				if gap > 0.6 and gap < 8 then
+					entry.cd = entry.cd and math.min(entry.cd, gap) or gap
+					cdLabel:Set(("Learned weave CD: %s  %.1fs"):format(plr.Name, entry.cd))
+				end
+			end
+			entry.lastWeave = now
+			detectLabel:Set("Last weave seen: " .. plr.Name .. " (" .. method .. ")")
+			if WeaveState.Debug then
+				print(("[FrostRblx] %s weaved (%s)"):format(plr.Name, method))
+			end
+		end
+		entry.weaveUntil = now + (PunchState.HoldMs + PunchState.AdaptMs) / 1000
+	end
+
+	-- weaving / recovery / cooldown / ready
+	local function weaveState(entry, now)
+		local lead = PunchState.Punish and (gPng() / 2) or 0 -- ping is automatic, we send a bit early
+		if now < entry.weaveUntil - lead then
+			return "weaving"
+		end
+		if entry.lastWeave > 0 and now < entry.weaveUntil + PunchState.RecoveryMs / 1000 then
+			return "recovery"
+		end
+		local cd = entry.cd or (PunchState.WeaveCd / 1000)
+		if now < entry.lastWeave + cd then
+			return "cooldown"
+		end
+		return "ready"
+	end
+
+	local function entityToPlayer(entity)
+		if entity == nil then
+			return nil
+		end
+		local mdl = gMdl(entity)
+		local plr = mdl and PL:GetPlayerFromCharacter(mdl)
+		if plr and plr ~= lp then
+			return plr
+		end
+		return nil
+	end
+
+	-- detection 1: packets whose name looks like a weave / dodge event
+	for key, packet in pairs(rms) do
+		if type(key) == "string" and type(packet) == "table" and hasWord(key, WEAVE_WORDS) then
+			pcall(function()
+				packet:listen(function(dat)
+					if type(dat) == "table" then
+						local plr = entityToPlayer(dat.entity or dat.id)
+						if plr then
+							markWeaving(plr, "packet " .. key)
+						end
+					end
+				end)
+			end)
+		end
+	end
+
+	-- detection 3 + prediction: sideways burst, and the acceleration right before it
+	local function sampleMovement(plr, root, now)
+		local entry = getInfo(plr)
+		local pos = Vector3.new(root.Position.X, 0, root.Position.Z)
+		if not entry.pos then
+			entry.pos, entry.t = pos, now
+			return
+		end
+		local dt = now - entry.t
+		if dt >= 0.08 then
+			local speed = (pos - entry.pos).Magnitude / dt
+			local prev = entry.prevSpeed
+			entry.pos, entry.t, entry.prevSpeed = pos, now, speed
+			if speed >= PunchState.WeaveSpeed then
+				markWeaving(plr, ("movement %.0f/s"):format(speed))
+			elseif PunchState.Prediction ~= "Off" and speed >= PunchState.WeaveSpeed * 0.6 and speed > prev * 1.3 then
+				entry.predictUntil = now + (PunchState.PredictHoldMs + PunchState.AdaptMs) / 1000 + gPng()
+			end
+		end
+	end
+
+	-- packet logger so the real weave packet can be found
+	local function summarize(value)
+		if type(value) ~= "table" then
+			return tostring(value)
+		end
+		local parts, n = {}, 0
+		for k, v in pairs(value) do
+			n += 1
+			if n > 6 then
+				table.insert(parts, "...")
+				break
+			end
+			table.insert(parts, tostring(k) .. "=" .. tostring(v))
+		end
+		return "{" .. table.concat(parts, ", ") .. "}"
+	end
+
+	PunchState.HookAll = function()
+		if learnHooked then
+			return
+		end
+		learnHooked = true
+		for key, packet in pairs(rms) do
+			if type(key) == "string" and type(packet) == "table" then
+				pcall(function()
+					packet:listen(function(dat)
+						if not PunchState.Learn then
+							return
+						end
+						local now = os.clock()
+						if now - (lastPacketLog[key] or 0) < 0.5 then
+							return
+						end
+						lastPacketLog[key] = now
+						print(("[FrostRblx] packet %s %s"):format(key, summarize(dat)))
+					end)
+				end)
+			end
+		end
+	end
+
+	local function isFriend(plr)
+		local cached = friendCache[plr]
+		if cached == nil then
+			friendCache[plr] = false
+			task.spawn(function()
+				local ok, res = pcall(function()
+					return lp:IsFriendsWith(plr.UserId)
+				end)
+				friendCache[plr] = ok and res == true
+			end)
+			return false
+		end
+		return cached
+	end
+
+	Window._connect(PL.PlayerRemoving, function(plr)
+		friendCache[plr] = nil
+		info[plr] = nil
+		WeaveState.Threat[plr] = nil
+	end)
+
+	local function resolvePunch()
+		local custom = PunchState.Method
+		if custom ~= "auto" then
+			local fn = cmb[custom]
+			if type(fn) == "function" then
+				return fn, custom
+			end
+			return nil
+		end
+		for _, name in ipairs(M1_NAMES) do
+			local fn = cmb[name]
+			if type(fn) == "function" then
+				return fn, name
+			end
+		end
+		return nil
+	end
+
+	local function pickTarget(mrt, maxRange)
+		local best, bestScore = nil, math.huge
+		local cam = workspace.CurrentCamera
+		for _, plr in ipairs(PL:GetPlayers()) do
+			local skip = plr == lp
+			if not skip and PunchState.OnlyLocked and LockState.Enabled and LockState.Target then
+				skip = plr ~= LockState.Target
+			end
+			if not skip then
+				local char = plr.Character
+				local hum = char and char:FindFirstChildOfClass("Humanoid")
+				local root = char and char:FindFirstChild("HumanoidRootPart")
+				if hum and root and hum.Health > 0 then
+					local offset = root.Position - mrt.Position
+					local dist = offset.Magnitude
+					local ok = dist <= maxRange
+					if ok and PunchState.IgnoreFriends and isFriend(plr) then
+						ok = false
+					end
+					if ok and PunchState.OnlyFacing and dist > 0.01 then
+						ok = mrt.CFrame.LookVector:Dot(offset.Unit) >= PunchState.Facing
+					end
+					if ok then
+						local mode = PunchState.Target
+						local score = dist
+						if mode == "Lowest Health" then
+							score = hum.Health
+						elseif mode == "Highest Health" then
+							score = -hum.Health
+						elseif mode == "Crosshair" and cam and dist > 0.01 then
+							score = -cam.CFrame.LookVector:Dot(offset.Unit)
+						end
+						if score < bestScore then
+							best, bestScore = plr, score
+						end
+					end
+				end
+			end
+		end
+		return best
+	end
+
+	-- why punches are held for this target (nil = free to punch)
+	local function holdReason(plr, now)
+		local entry = getInfo(plr)
+		local char = plr.Character
+		if not char then
+			return "no character"
+		end
+
+		if PunchState.IgnoreDowned and charFlag(char, DOWN_WORDS) then
+			return "target downed"
+		end
+		if PunchState.IgnoreBlocking and charFlag(char, BLOCK_WORDS) then
+			return "target blocking"
+		end
+
+		if PunchState.IgnoreWeaving then
+			local weaving, method = charFlag(char, WEAVE_WORDS)
+			if weaving then
+				markWeaving(plr, method)
+			end
+			if weaveState(entry, now) == "weaving" then
+				return "target weaving"
+			end
+		end
+
+		if PunchState.IgnoreWeavedAttackers and (WeaveState.Threat[plr] or 0) > now then
+			return "weaving its swing"
+		end
+
+		-- prediction: only matters while their weave is available
+		if PunchState.IgnoreWeaving and PunchState.Prediction ~= "Off" then
+			if weaveState(entry, now) == "ready" then
+				if now < entry.predictUntil then
+					return "predicting weave"
+				end
+				if PunchState.Prediction == "Strict" and entry.lastWeave > now - 15 then
+					return "weave ready"
+				end
+			end
+		end
+		return nil
+	end
+
+	-- judge earlier punches: did the target lose health? (adaptive timing)
+	local function judgePunches(now)
+		for idx = #pendings, 1, -1 do
+			local p = pendings[idx]
+			if now - p.at >= 0.4 + gPng() then
+				table.remove(pendings, idx)
+				local hum = p.plr.Character and p.plr.Character:FindFirstChildOfClass("Humanoid")
+				if hum then
+					if hum.Health < p.before - 0.01 then
+						PunchState.Hits += 1
+						hitStreak += 1
+						whiffStreak = 0
+					else
+						PunchState.Whiffs += 1
+						whiffStreak += 1
+						hitStreak = 0
+					end
+					if PunchState.Adaptive then
+						if whiffStreak >= 2 then
+							PunchState.AdaptMs = math.min(PunchState.AdaptMs + 50, 400)
+							whiffStreak = 0
+						elseif hitStreak >= 3 then
+							PunchState.AdaptMs = math.max(PunchState.AdaptMs - 25, 0)
+							hitStreak = 0
+						end
+					end
+					local total = PunchState.Hits + PunchState.Whiffs
+					hitLabel:Set(
+						("Hit rate: %d%%  (%d hits / %d misses)  adapt +%d ms"):format(
+							math.floor(PunchState.Hits / total * 100 + 0.5),
+							PunchState.Hits,
+							PunchState.Whiffs,
+							PunchState.AdaptMs
+						)
+					)
+				end
+			end
+		end
+	end
+
+	Window._connect(RunService.Heartbeat, function()
+		if not PunchState.Enabled then
+			return
+		end
+		local now = os.clock()
+		judgePunches(now)
+
+		local mrt = gRt(lp)
+		if not mrt then
+			return
+		end
+
+		-- keep watching nearby players for weave bursts
+		if PunchState.DetectMovement then
+			for _, plr in ipairs(PL:GetPlayers()) do
+				if plr ~= lp then
+					local root = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+					if root and (root.Position - mrt.Position).Magnitude <= 60 then
+						sampleMovement(plr, root, now)
+					end
+				end
+			end
+		end
+
+		local target = pickTarget(mrt, PunchState.Range)
+		if not target then
+			return
+		end
+
+		local entry = getInfo(target)
+		local state = weaveState(entry, now)
+		if now - labelClock > 0.25 then
+			labelClock = now
+			targetLabel:Set(("Target: %s  [%s]  ping %d ms"):format(target.Name, state, math.floor(gPng() * 1000 + 0.5)))
+		end
+
+		-- punish: one fast punch right after their weave ends
+		local punishing = PunchState.Punish and state == "recovery" and entry.punishedFor ~= entry.lastWeave
+		-- counter: one fast punch right after a swing of theirs that you weaved ends
+		local threatEnd = WeaveState.Threat[target] or 0
+		local countering = PunchState.Counter
+			and threatEnd > 0
+			and now >= threatEnd
+			and now < threatEnd + PunchState.CounterMs / 1000
+			and entry.counteredFor ~= threatEnd
+		if now < nextPunch and not (punishing or countering) then
+			return
+		end
+
+		local reason = holdReason(target, now)
+		if reason then
+			if now - lastIgnoreCount > 0.3 then
+				lastIgnoreCount = now
+				PunchState.Ignored += 1
+				ignoreLabel:Set("Ignored: " .. PunchState.Ignored .. "  (" .. reason .. ")")
+			end
+			return
+		end
+
+		if not cmb.canAct() then
+			return
+		end
+
+		local fn, name = resolvePunch()
+		if not fn then
+			if not warnedNoFn then
+				warnedNoFn = true
+				notify("Punches", "No punch function found. Use Scan Controller", 5)
+			end
+			return
+		end
+
+		if pcall(fn) then
+			PunchState.Count += 1
+			local hum = target.Character and target.Character:FindFirstChildOfClass("Humanoid")
+			if hum then
+				table.insert(pendings, { plr = target, before = hum.Health, at = now })
+			end
+
+			comboCount += 1
+			if PunchState.ComboSize > 1 and comboCount >= PunchState.ComboSize then
+				comboCount = 0
+				nextPunch = now + PunchState.ComboPauseMs / 1000
+			else
+				nextPunch = now + PunchState.DelayMs / 1000
+			end
+			PunchState.SlowUntil = now + PunchState.SlowWindowMs / 1000
+
+			local kind = "punch"
+			if punishing then
+				entry.punishedFor = entry.lastWeave
+				PunchState.Punishes += 1
+				kind = "punish"
+			elseif countering then
+				entry.counteredFor = threatEnd
+				PunchState.Counters += 1
+				kind = "counter"
+			end
+			punchLabel:Set(
+				("Punches thrown: %d  (punishes: %d, counters: %d)"):format(
+					PunchState.Count,
+					PunchState.Punishes,
+					PunchState.Counters
+				)
+			)
+			if WeaveState.Debug then
+				print(("[FrostRblx] %s via %s -> %s"):format(kind, tostring(name), target.Name))
+			end
+		end
+	end)
+
+	PunchState.Scan = function()
+		local fnNames, packetNames = {}, {}
+		for key, value in pairs(cmb) do
+			if type(value) == "function" then
+				table.insert(fnNames, tostring(key))
+			end
+		end
+		for key, value in pairs(rms) do
+			if type(value) == "table" then
+				table.insert(packetNames, tostring(key))
+			end
+		end
+		table.sort(fnNames)
+		table.sort(packetNames)
+		print("[FrostRblx] CombatController functions:\n  " .. table.concat(fnNames, ", "))
+		print("[FrostRblx] Packets:\n  " .. table.concat(packetNames, ", "))
+		notify("Punches", ("Scan done: %d functions, %d packets (see Output)"):format(#fnNames, #packetNames), 4)
+	end
+
+	return true
+end
+
+task.spawn(function()
+	local ok, result = pcall(startWeave)
+	if not ok or not result then
+		warn("[FrostRblx] Weave failed to load: " .. tostring(ok and "required modules not found" or result))
+		Window:Notify({
+			Title = "Weave",
+			Content = "Could not load. Required game modules were not found.",
+			Duration = 6,
+		})
+	end
+end)
