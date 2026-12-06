@@ -1,30 +1,380 @@
 local Players = game:GetService("Players")
+local CoreGui = game:GetService("CoreGui")
+local GuiService = game:GetService("GuiService")
+local HttpService = game:GetService("HttpService")
 local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
-local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
+local localPlayer = Players.LocalPlayer
 
--- Remove any existing instance before creating a new one
-if playerGui:FindFirstChild("FrostRblxScriptHub") then
-	playerGui.FrostRblxScriptHub:Destroy()
+local function getGuiParent()
+	if localPlayer then
+		local pg = localPlayer:FindFirstChildOfClass("PlayerGui")
+		if pg then
+			return pg
+		end
+	end
+	local okCore, resCore = pcall(function()
+		return CoreGui
+	end)
+	if okCore and resCore then
+		return resCore
+	end
+	return localPlayer and localPlayer:WaitForChild("PlayerGui", 5) or workspace
+end
+
+local guiParent = getGuiParent()
+
+local existingGui = guiParent:FindFirstChild("FrostRblxScriptHub")
+if existingGui then
+	pcall(function()
+		existingGui:Destroy()
+	end)
 end
 
 local RECOMMENDED_URL = "https://raw.githubusercontent.com/upcloudfrost1-dev/FrostRblx-Fight-In-A-Town/refs/heads/main/FrostRblxUi.txt"
 local BETA_TEST_URL = "https://raw.githubusercontent.com/upcloudfrost1-dev/FrostRblx-Fight-In-A-Town/refs/heads/main/update3.txt"
+local YOUTUBE_CHANNEL_URL = "https://youtube.com/@frostrblxscripts?si=hk9FkA2FRFaiJOhs"
 
--- Verified badge decal asset ID (71326541180468)
+local DISCORD_WEBHOOK_URL = "https://discord.com/api/webhooks/1578965738365124658/d5X7s98ZNb2aBIa8tGn84moeZoTTcE6I1DhRa_XYiWlZruOCrDeH_2dm7942S6iqeyoO"
+
+local SUGGESTION_COOLDOWN_SECONDS = 3600
+local MAX_CHARS = 100
+
 local VERIFIED_BADGE_IMAGE = "rbxthumb://type=Asset&id=71326541180468&w=150&h=150"
+local YOUTUBE_ICON_IMAGE = "rbxthumb://type=Asset&id=1275974022&w=150&h=150"
+
+local TALK_LINES = {
+	"tap FrostRblxScripts up top and sub so u dont miss when new Fight In A Town stuff drops",
+	"if this frost ui feels clean sub to FrostRblxScripts so we keep making more builds for y'all",
+	"new beta tweaks and random town chaos get posted on FrostRblxScripts first, go tap it",
+	"takes like 2 secs to sub on FrostRblxScripts and you'll catch every update right when it lands",
+	"subbing to FrostRblxScripts helps keep this whole hub going with more scripts and updates",
+	"wanna see what's coming next for Fight In A Town? check FrostRblxScripts on youtube",
+	"don't sleep on FrostRblxScripts—hit that button, sub up, and stay in the loop",
+	"one tap on FrostRblxScripts opens youtube straight up so you can sub and catch new drops",
+	"main build or beta build, everything ties back to FrostRblxScripts—go drop a sub",
+	"keep the frost grind going and sub to FrostRblxScripts whenever you get a sec",
+}
+
+local function getCharLength(str)
+	local ok, len = pcall(utf8.len, str)
+	if ok and type(len) == "number" then
+		return len
+	end
+	return #str
+end
+
+local function clampToMaxChars(str, maxChars)
+	local len = getCharLength(str)
+	if len <= maxChars then
+		return str, len
+	end
+	local okOff, offset = pcall(utf8.offset, str, maxChars + 1)
+	if okOff and type(offset) == "number" then
+		return string.sub(str, 1, offset - 1), maxChars
+	end
+	return string.sub(str, 1, maxChars), maxChars
+end
+
+-- Disguised cache filename & obfuscated payload helpers
+local COOLDOWN_KEY = "_fr_cache_s01"
+local COOLDOWN_FILE = "cache_0x9f2a.dat"
+local LEGACY_COOLDOWN_FILE = "FrostRblx_FightInATown_Cooldown.txt"
+
+local B64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+local function b64Encode(data)
+	return ((string.gsub(data, ".", function(x)
+		local r, byte = "", string.byte(x)
+		for i = 8, 1, -1 do
+			r = r .. ((byte % (2 ^ i) - byte % (2 ^ (i - 1)) > 0) and "1" or "0")
+		end
+		return r
+	end) .. "0000"):gsub("%d%d%d?%d?%d?%d?", function(x)
+		if #x < 6 then
+			return ""
+		end
+		local c = 0
+		for i = 1, 6 do
+			c = c + (string.sub(x, i, i) == "1" and (2 ^ (6 - i)) or 0)
+		end
+		return string.sub(B64_CHARS, c + 1, c + 1)
+	end) .. ({ "", "==", "=" })[#data % 3 + 1])
+end
+
+local function b64Decode(data)
+	data = string.gsub(data, "[^" .. B64_CHARS .. "=]", "")
+	return ((string.gsub(data, ".", function(x)
+		if x == "=" then
+			return ""
+		end
+		local r, f = "", (string.find(B64_CHARS, x, 1, true) - 1)
+		for i = 6, 1, -1 do
+			r = r .. ((f % (2 ^ i) - f % (2 ^ (i - 1)) > 0) and "1" or "0")
+		end
+		return r
+	end)):gsub("%d%d%d?%d?%d?%d?%d?%d?", function(x)
+		if #x ~= 8 then
+			return ""
+		end
+		local c = 0
+		for i = 1, 8 do
+			c = c + (string.sub(x, i, i) == "1" and (2 ^ (8 - i)) or 0)
+		end
+		return string.char(c)
+	end))
+end
+
+local function computeChecksum(ts)
+	local n = tonumber(ts) or 0
+	return tostring((n * 37 + 1337) % 99991)
+end
+
+local function encodeCooldownBlob(timestamp)
+	local tsStr = tostring(math.floor(tonumber(timestamp) or 0))
+	local raw = "v1|" .. tsStr .. "|" .. computeChecksum(tsStr)
+	local b64 = b64Encode(raw)
+	return string.reverse(b64)
+end
+
+local function decodeCooldownBlob(blob)
+	if type(blob) ~= "string" or blob == "" then
+		return nil
+	end
+	local trimmed = (string.gsub(blob, "%s+", ""))
+	local decoded = b64Decode(string.reverse(trimmed))
+	local tsPart, sumPart = string.match(decoded, "^v1|(%d+)|(%d+)$")
+	if not tsPart or not sumPart then
+		return nil
+	end
+	if sumPart ~= computeChecksum(tsPart) then
+		return nil
+	end
+	return tonumber(tsPart)
+end
+
+local function getRootEnv()
+	if type(getgenv) == "function" then
+		local ok, env = pcall(getgenv)
+		if ok and type(env) == "table" then
+			return env
+		end
+	end
+	return shared
+end
+
+local function loadLastSuggestionTime()
+	local latest = 0
+
+	if localPlayer then
+		local okAttr, attr = pcall(function()
+			return localPlayer:GetAttribute(COOLDOWN_KEY)
+		end)
+		if okAttr and type(attr) == "number" and attr > latest then
+			latest = attr
+		end
+	end
+
+	local okWs, wsAttr = pcall(function()
+		return workspace:GetAttribute(COOLDOWN_KEY)
+	end)
+	if okWs and type(wsAttr) == "number" and wsAttr > latest then
+		latest = wsAttr
+	end
+
+	local rootEnv = getRootEnv()
+	if type(rootEnv) == "table" then
+		local envVal = rootEnv[COOLDOWN_KEY]
+		if type(envVal) == "number" and envVal > latest then
+			latest = envVal
+		end
+	end
+
+	if type(isfile) == "function" and type(readfile) == "function" then
+		local okExists, exists = pcall(isfile, COOLDOWN_FILE)
+		if okExists and exists then
+			local okRead, raw = pcall(readfile, COOLDOWN_FILE)
+			if okRead and type(raw) == "string" then
+				local decodedTs = decodeCooldownBlob(raw)
+				if decodedTs and decodedTs > latest then
+					latest = decodedTs
+				end
+			end
+		end
+	end
+
+	return latest
+end
+
+local function saveLastSuggestionTime(timestamp)
+	if localPlayer then
+		pcall(function()
+			localPlayer:SetAttribute(COOLDOWN_KEY, timestamp)
+		end)
+	end
+	pcall(function()
+		workspace:SetAttribute(COOLDOWN_KEY, timestamp)
+	end)
+	local rootEnv = getRootEnv()
+	if type(rootEnv) == "table" then
+		rootEnv[COOLDOWN_KEY] = timestamp
+	end
+	if type(writefile) == "function" then
+		pcall(writefile, COOLDOWN_FILE, encodeCooldownBlob(timestamp))
+	end
+	if type(isfile) == "function" and type(delfile) == "function" then
+		pcall(function()
+			if isfile(LEGACY_COOLDOWN_FILE) then
+				delfile(LEGACY_COOLDOWN_FILE)
+			end
+		end)
+	end
+end
+
+local okInitCd, initCd = pcall(loadLastSuggestionTime)
+local lastSuggestionTimestamp = (okInitCd and type(initCd) == "number") and initCd or 0
+
+local function getRemainingCooldown()
+	local okLoad, loaded = pcall(loadLastSuggestionTime)
+	if okLoad and type(loaded) == "number" and loaded > lastSuggestionTimestamp then
+		lastSuggestionTimestamp = loaded
+	end
+	local elapsed = os.time() - lastSuggestionTimestamp
+	return math.max(0, SUGGESTION_COOLDOWN_SECONDS - elapsed)
+end
+
+local function formatCooldownTime(sec)
+	local mins = math.ceil(sec / 60)
+	if mins >= 60 then
+		local hrs = math.floor(mins / 60)
+		local leftMins = mins % 60
+		return string.format("%dh %dm", hrs, leftMins)
+	end
+	return string.format("%dm", math.max(1, mins))
+end
+
+local function getRequestFunction()
+	local candidates = {
+		type(request) == "function" and request,
+		type(http_request) == "function" and http_request,
+		type(syn) == "table" and type(syn.request) == "function" and syn.request,
+		type(http) == "table" and type(http.request) == "function" and http.request,
+	}
+	for _, fn in ipairs(candidates) do
+		if fn then
+			return fn
+		end
+	end
+	local env = getRootEnv()
+	if type(env) == "table" then
+		for _, k in ipairs({ "request", "http_request" }) do
+			if type(env[k]) == "function" then
+				return env[k]
+			end
+		end
+		if type(env.syn) == "table" and type(env.syn.request) == "function" then
+			return env.syn.request
+		end
+	end
+	return nil
+end
+
+local function fetchRemoteText(url)
+	if type(httpget) == "function" then
+		local ok, res = pcall(httpget, url)
+		if ok and type(res) == "string" and #res > 0 then
+			return true, res
+		end
+	end
+
+	local reqFunc = getRequestFunction()
+	if reqFunc then
+		local ok, resp = pcall(reqFunc, {
+			Url = url,
+			Method = "GET",
+		})
+		if ok and type(resp) == "table" and type(resp.Body) == "string" and #resp.Body > 0 then
+			return true, resp.Body
+		end
+	end
+
+	local okHttpGet, resHttpGet = pcall(function()
+		return game:HttpGet(url)
+	end)
+	if okHttpGet and type(resHttpGet) == "string" and #resHttpGet > 0 then
+		return true, resHttpGet
+	end
+
+	return false, "Could not fetch script URL."
+end
+
+local function compileSource(codeString)
+	if type(loadstring) == "function" then
+		local fn, err = loadstring(codeString)
+		if type(fn) == "function" then
+			return true, fn
+		end
+		return false, tostring(err)
+	end
+
+	local env = getRootEnv()
+	if type(env) == "table" and type(env.loadstring) == "function" then
+		local fn, err = env.loadstring(codeString)
+		if type(fn) == "function" then
+			return true, fn
+		end
+		return false, tostring(err)
+	end
+
+	return false, "loadstring is unavailable."
+end
+
+local function postDiscordWebhook(payloadTable)
+	if type(DISCORD_WEBHOOK_URL) ~= "string" or DISCORD_WEBHOOK_URL == "" then
+		return false, "Webhook URL missing."
+	end
+
+	local encoded = HttpService:JSONEncode(payloadTable)
+	local reqFunc = getRequestFunction()
+
+	if reqFunc then
+		local ok, resp = pcall(reqFunc, {
+			Url = DISCORD_WEBHOOK_URL,
+			Method = "POST",
+			Headers = {
+				["Content-Type"] = "application/json",
+			},
+			Body = encoded,
+		})
+		if ok and type(resp) == "table" then
+			local code = tonumber(resp.StatusCode or resp.Status) or 204
+			if code >= 200 and code < 300 then
+				return true, "Sent"
+			end
+			return false, "HTTP " .. tostring(code)
+		end
+	end
+
+	local okHttp, errHttp = pcall(function()
+		HttpService:PostAsync(DISCORD_WEBHOOK_URL, encoded, Enum.HttpContentType.ApplicationJson)
+	end)
+	if okHttp then
+		return true, "Sent"
+	end
+
+	return false, tostring(errHttp)
+end
 
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "FrostRblxScriptHub"
 screenGui.ResetOnSpawn = false
 screenGui.IgnoreGuiInset = true
 screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-screenGui.Parent = playerGui
+screenGui.Parent = guiParent
 
--- Fullscreen Backdrop
 local backdrop = Instance.new("Frame")
 backdrop.Name = "Backdrop"
 backdrop.Size = UDim2.fromScale(1, 1)
@@ -33,24 +383,46 @@ backdrop.BackgroundTransparency = 1
 backdrop.BorderSizePixel = 0
 backdrop.Parent = screenGui
 
--- Main Container
+local introFlash = Instance.new("Frame")
+introFlash.Name = "IntroFlash"
+introFlash.Size = UDim2.fromScale(1, 1)
+introFlash.BackgroundColor3 = Color3.fromRGB(165, 244, 255)
+introFlash.BackgroundTransparency = 1
+introFlash.BorderSizePixel = 0
+introFlash.ZIndex = 25
+introFlash.Parent = screenGui
+
+local BASE_WIDTH = 446
+local BASE_HEIGHT = 464
+
 local container = Instance.new("Frame")
 container.Name = "Container"
-container.Size = UDim2.fromOffset(412, 294)
+container.Size = UDim2.fromOffset(BASE_WIDTH, BASE_HEIGHT)
 container.Position = UDim2.fromScale(0.5, 0.5)
 container.AnchorPoint = Vector2.new(0.5, 0.5)
 container.BackgroundTransparency = 1
 container.Parent = screenGui
 
 local uiScale = Instance.new("UIScale")
-uiScale.Scale = 0.72
+uiScale.Scale = 1.2
 uiScale.Parent = container
 
--- Outer Frost Aura Glow
+local function computeTargetScale()
+	local cam = workspace.CurrentCamera
+	local viewport = cam and cam.ViewportSize or Vector2.new(1280, 720)
+	local isMobile = UserInputService.TouchEnabled or viewport.X < 768
+	local marginFactor = isMobile and 0.82 or 0.92
+	local fitW = (viewport.X * marginFactor) / BASE_WIDTH
+	local fitH = (viewport.Y * marginFactor) / BASE_HEIGHT
+	return math.clamp(math.min(fitW, fitH, isMobile and 0.78 or 1), 0.42, 1)
+end
+
+local targetScale = computeTargetScale()
+
 local outerAura = Instance.new("Frame")
 outerAura.Name = "OuterAura"
-outerAura.Size = UDim2.new(1, 22, 1, 22)
-outerAura.Position = UDim2.fromOffset(-11, -11)
+outerAura.Size = UDim2.new(1, 26, 1, 26)
+outerAura.Position = UDim2.fromOffset(-13, -13)
 outerAura.BackgroundColor3 = Color3.fromRGB(40, 195, 255)
 outerAura.BackgroundTransparency = 0.88
 outerAura.BorderSizePixel = 0
@@ -69,7 +441,6 @@ auraGrad.Color = ColorSequence.new({
 })
 auraGrad.Parent = outerAura
 
--- Main Card
 local card = Instance.new("Frame")
 card.Name = "MainCard"
 card.Size = UDim2.fromScale(1, 1)
@@ -83,7 +454,6 @@ local cardCorner = Instance.new("UICorner")
 cardCorner.CornerRadius = UDim.new(0, 20)
 cardCorner.Parent = card
 
--- Rotating Prismatic Frost Border
 local cardStroke = Instance.new("UIStroke")
 cardStroke.Thickness = 2.2
 cardStroke.Color = Color3.fromRGB(255, 255, 255)
@@ -100,7 +470,6 @@ rimGrad.Color = ColorSequence.new({
 rimGrad.Rotation = 15
 rimGrad.Parent = cardStroke
 
--- Deep Ice Surface Gradient
 local bgGrad = Instance.new("UIGradient")
 bgGrad.Color = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, Color3.fromRGB(17, 36, 62)),
@@ -110,7 +479,6 @@ bgGrad.Color = ColorSequence.new({
 bgGrad.Rotation = 138
 bgGrad.Parent = card
 
--- Subtle Frost Grid Overlay
 local gridLayer = Instance.new("Frame")
 gridLayer.Name = "FrostGrid"
 gridLayer.Size = UDim2.fromScale(1, 1)
@@ -138,7 +506,6 @@ for j = 1, 3 do
 	hLine.Parent = gridLayer
 end
 
--- Drifting Ice Shards
 local shardLayer = Instance.new("Frame")
 shardLayer.Name = "ShardLayer"
 shardLayer.Size = UDim2.fromScale(1, 1)
@@ -146,8 +513,55 @@ shardLayer.BackgroundTransparency = 1
 shardLayer.ZIndex = 4
 shardLayer.Parent = card
 
+local vfxLayer = Instance.new("Frame")
+vfxLayer.Name = "FrostVfxLayer"
+vfxLayer.Size = UDim2.fromScale(1, 1)
+vfxLayer.BackgroundTransparency = 1
+vfxLayer.ZIndex = 20
+vfxLayer.Parent = card
+
+local function spawnFrostBurst(localPos, accentColor)
+	for k = 1, 10 do
+		local spark = Instance.new("Frame")
+		local sSize = math.random(4, 9)
+		spark.Size = UDim2.fromOffset(sSize, sSize)
+		spark.Position = UDim2.fromOffset(localPos.X, localPos.Y)
+		spark.AnchorPoint = Vector2.new(0.5, 0.5)
+		spark.Rotation = math.random(0, 360)
+		spark.BackgroundColor3 = (k % 2 == 0) and accentColor or Color3.fromRGB(235, 252, 255)
+		spark.BackgroundTransparency = 0.1
+		spark.BorderSizePixel = 0
+		spark.ZIndex = 21
+		spark.Parent = vfxLayer
+
+		local sCorner = Instance.new("UICorner")
+		sCorner.CornerRadius = UDim.new(0, 2)
+		sCorner.Parent = spark
+
+		local angle = (k / 10) * math.pi * 2 + math.random(-20, 20) * 0.01
+		local dist = math.random(28, 68)
+		local targetX = localPos.X + math.cos(angle) * dist
+		local targetY = localPos.Y + math.sin(angle) * dist
+
+		local burstTween = TweenService:Create(
+			spark,
+			TweenInfo.new(0.36, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+			{
+				Position = UDim2.fromOffset(targetX, targetY),
+				Rotation = spark.Rotation + math.random(90, 220),
+				BackgroundTransparency = 1,
+				Size = UDim2.fromOffset(2, 2),
+			}
+		)
+		burstTween:Play()
+		burstTween.Completed:Connect(function()
+			spark:Destroy()
+		end)
+	end
+end
+
 local shards = {}
-for i = 1, 22 do
+for i = 1, 24 do
 	local px = math.random(3, 8)
 	local s = Instance.new("Frame")
 	s.Size = UDim2.fromOffset(px, px)
@@ -170,7 +584,6 @@ for i = 1, 22 do
 	})
 end
 
--- Scanning Frost Laser Line
 local scanLine = Instance.new("Frame")
 scanLine.Name = "ScanLine"
 scanLine.Size = UDim2.new(1, 0, 0, 2)
@@ -194,10 +607,9 @@ scanGrad.Transparency = NumberSequence.new({
 })
 scanGrad.Parent = scanLine
 
--- Top Frost Crest
 local topCrest = Instance.new("Frame")
-topCrest.Size = UDim2.new(0.66, 0, 0, 3)
-topCrest.Position = UDim2.fromScale(0.17, 0)
+topCrest.Size = UDim2.new(0.68, 0, 0, 3)
+topCrest.Position = UDim2.fromScale(0.16, 0)
 topCrest.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 topCrest.BorderSizePixel = 0
 topCrest.ZIndex = 7
@@ -215,10 +627,9 @@ crestGrad.Color = ColorSequence.new({
 })
 crestGrad.Parent = topCrest
 
--- Header Pill (Keeps the title emoji ❄)
 local hubPill = Instance.new("Frame")
 hubPill.Size = UDim2.fromOffset(186, 25)
-hubPill.Position = UDim2.fromOffset(22, 18)
+hubPill.Position = UDim2.fromOffset(22, 16)
 hubPill.BackgroundColor3 = Color3.fromRGB(15, 43, 72)
 hubPill.BackgroundTransparency = 0.2
 hubPill.BorderSizePixel = 0
@@ -245,26 +656,75 @@ hubText.Font = Enum.Font.GothamBold
 hubText.ZIndex = 8
 hubText.Parent = hubPill
 
--- Title Row (FIGHT IN A TOWN + Tightly Positioned Verified Badge)
+local closeBtn = Instance.new("TextButton")
+closeBtn.Name = "CloseButton"
+closeBtn.Size = UDim2.fromOffset(30, 30)
+closeBtn.Position = UDim2.new(1, -52, 0, 14)
+closeBtn.BackgroundColor3 = Color3.fromRGB(18, 36, 58)
+closeBtn.BackgroundTransparency = 0.2
+closeBtn.BorderSizePixel = 0
+closeBtn.Text = "×"
+closeBtn.TextColor3 = Color3.fromRGB(195, 242, 255)
+closeBtn.TextSize = 20
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.AutoButtonColor = false
+closeBtn.ZIndex = 9
+closeBtn.Parent = card
+
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(0, 9)
+closeCorner.Parent = closeBtn
+
+local closeStroke = Instance.new("UIStroke")
+closeStroke.Thickness = 1.2
+closeStroke.Color = Color3.fromRGB(115, 228, 255)
+closeStroke.Transparency = 0.45
+closeStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+closeStroke.Parent = closeBtn
+
+closeBtn.MouseEnter:Connect(function()
+	TweenService:Create(closeBtn, TweenInfo.new(0.12), {
+		BackgroundColor3 = Color3.fromRGB(215, 55, 85),
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+	}):Play()
+	TweenService:Create(closeStroke, TweenInfo.new(0.12), {
+		Color = Color3.fromRGB(255, 130, 155),
+		Transparency = 0,
+	}):Play()
+end)
+
+closeBtn.MouseLeave:Connect(function()
+	TweenService:Create(closeBtn, TweenInfo.new(0.12), {
+		BackgroundColor3 = Color3.fromRGB(18, 36, 58),
+		TextColor3 = Color3.fromRGB(195, 242, 255),
+	}):Play()
+	TweenService:Create(closeStroke, TweenInfo.new(0.12), {
+		Color = Color3.fromRGB(115, 228, 255),
+		Transparency = 0.45,
+	}):Play()
+end)
+
 local titleRow = Instance.new("Frame")
 titleRow.Name = "TitleRow"
 titleRow.Size = UDim2.new(1, -44, 0, 38)
-titleRow.Position = UDim2.fromOffset(22, 47)
+titleRow.Position = UDim2.fromOffset(22, 46)
 titleRow.BackgroundTransparency = 1
+titleRow.ClipsDescendants = true
 titleRow.ZIndex = 7
 titleRow.Parent = card
 
 local titleTextValue = "FIGHT IN A TOWN"
 local titleFont = Enum.Font.GothamBlack
-local titleSize = 25
+local titleSize = 22
 
 local titleLabel = Instance.new("TextLabel")
 titleLabel.Name = "GameTitle"
-titleLabel.Size = UDim2.new(1, -36, 1, 0)
-titleLabel.Position = UDim2.fromOffset(0, 0)
+titleLabel.Size = UDim2.new(0.68, 0, 1, 0)
+titleLabel.Position = UDim2.fromOffset(-28, 0)
 titleLabel.BackgroundTransparency = 1
 titleLabel.Text = titleTextValue
 titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+titleLabel.TextTransparency = 1
 titleLabel.TextXAlignment = Enum.TextXAlignment.Left
 titleLabel.TextSize = titleSize
 titleLabel.Font = titleFont
@@ -280,16 +740,15 @@ titleGrad.Color = ColorSequence.new({
 titleGrad.Rotation = 90
 titleGrad.Parent = titleLabel
 
--- Measure exact rendered width of the title so the badge sits right beside it
-local badgeSizePx = 22
-local badgeGapPx = 7
-local measuredWidth = 248
+local badgeSizePx = 20
+local badgeGapPx = 6
+local measuredWidth = 192
 
 local params = Instance.new("GetTextBoundsParams")
 params.Text = titleTextValue
 params.Font = Font.fromEnum(titleFont)
 params.Size = titleSize
-params.Width = 500
+params.Width = 400
 
 local okBounds, bounds = pcall(function()
 	return TextService:GetTextBoundsAsync(params)
@@ -301,9 +760,10 @@ end
 local verifiedBadge = Instance.new("ImageLabel")
 verifiedBadge.Name = "VerifiedBadge"
 verifiedBadge.Size = UDim2.fromOffset(badgeSizePx, badgeSizePx)
-verifiedBadge.Position = UDim2.fromOffset(measuredWidth + badgeGapPx, math.floor((38 - badgeSizePx) / 2))
+verifiedBadge.Position = UDim2.fromOffset(measuredWidth + badgeGapPx + 14, math.floor((38 - badgeSizePx) / 2))
 verifiedBadge.BackgroundTransparency = 1
 verifiedBadge.Image = VERIFIED_BADGE_IMAGE
+verifiedBadge.ImageTransparency = 1
 verifiedBadge.ScaleType = Enum.ScaleType.Fit
 verifiedBadge.ZIndex = 8
 verifiedBadge.Parent = titleRow
@@ -312,10 +772,77 @@ local badgeCorner = Instance.new("UICorner")
 badgeCorner.CornerRadius = UDim.new(0, 5)
 badgeCorner.Parent = verifiedBadge
 
--- Glowing Frost Divider
+local ytButton = Instance.new("TextButton")
+ytButton.Name = "FrostRblxScriptsYouTubeButton"
+ytButton.Size = UDim2.fromOffset(142, 28)
+ytButton.Position = UDim2.new(1, -142, 0.5, -14)
+ytButton.BackgroundColor3 = Color3.fromRGB(24, 18, 28)
+ytButton.BackgroundTransparency = 0.12
+ytButton.BorderSizePixel = 0
+ytButton.Text = ""
+ytButton.AutoButtonColor = false
+ytButton.ZIndex = 9
+ytButton.Parent = titleRow
+
+local ytCorner = Instance.new("UICorner")
+ytCorner.CornerRadius = UDim.new(0, 8)
+ytCorner.Parent = ytButton
+
+local ytStroke = Instance.new("UIStroke")
+ytStroke.Thickness = 1.4
+ytStroke.Color = Color3.fromRGB(255, 75, 85)
+ytStroke.Transparency = 0.25
+ytStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+ytStroke.Parent = ytButton
+
+local ytIcon = Instance.new("ImageLabel")
+ytIcon.Name = "YouTubeIcon"
+ytIcon.Size = UDim2.fromOffset(18, 18)
+ytIcon.Position = UDim2.fromOffset(7, 5)
+ytIcon.BackgroundTransparency = 1
+ytIcon.Image = YOUTUBE_ICON_IMAGE
+ytIcon.ScaleType = Enum.ScaleType.Fit
+ytIcon.ZIndex = 10
+ytIcon.Parent = ytButton
+
+local ytIconCorner = Instance.new("UICorner")
+ytIconCorner.CornerRadius = UDim.new(0, 4)
+ytIconCorner.Parent = ytIcon
+
+local ytLabel = Instance.new("TextLabel")
+ytLabel.Name = "YouTubeChannelLabel"
+ytLabel.Size = UDim2.new(1, -30, 1, 0)
+ytLabel.Position = UDim2.fromOffset(28, 0)
+ytLabel.BackgroundTransparency = 1
+ytLabel.Text = "FrostRblxScripts"
+ytLabel.TextColor3 = Color3.fromRGB(255, 240, 242)
+ytLabel.TextXAlignment = Enum.TextXAlignment.Left
+ytLabel.TextSize = 11
+ytLabel.Font = Enum.Font.GothamBold
+ytLabel.ZIndex = 10
+ytLabel.Parent = ytButton
+
+ytButton.MouseEnter:Connect(function()
+	TweenService:Create(ytButton, TweenInfo.new(0.12), {
+		BackgroundColor3 = Color3.fromRGB(165, 25, 42),
+		Size = UDim2.fromOffset(146, 30),
+		Position = UDim2.new(1, -144, 0.5, -15),
+	}):Play()
+	TweenService:Create(ytStroke, TweenInfo.new(0.12), { Transparency = 0, Color = Color3.fromRGB(255, 120, 130) }):Play()
+end)
+
+ytButton.MouseLeave:Connect(function()
+	TweenService:Create(ytButton, TweenInfo.new(0.12), {
+		BackgroundColor3 = Color3.fromRGB(24, 18, 28),
+		Size = UDim2.fromOffset(142, 28),
+		Position = UDim2.new(1, -142, 0.5, -14),
+	}):Play()
+	TweenService:Create(ytStroke, TweenInfo.new(0.12), { Transparency = 0.25, Color = Color3.fromRGB(255, 75, 85) }):Play()
+end)
+
 local divider = Instance.new("Frame")
-divider.Size = UDim2.new(1, -44, 0, 1)
-divider.Position = UDim2.fromOffset(22, 92)
+divider.Size = UDim2.new(0, 0, 0, 1)
+divider.Position = UDim2.fromOffset(22, 90)
 divider.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 divider.BorderSizePixel = 0
 divider.ZIndex = 7
@@ -334,13 +861,13 @@ divGrad.Transparency = NumberSequence.new({
 })
 divGrad.Parent = divider
 
--- Clean Button Builder (Zero emojis inside buttons)
 local function createActionCard(cfg)
 	local btn = Instance.new("TextButton")
 	btn.Name = cfg.Name
-	btn.Size = UDim2.new(1, -44, 0, 76)
-	btn.Position = UDim2.fromOffset(22, cfg.YPos)
+	btn.Size = UDim2.new(1, -44, 0, 72)
+	btn.Position = UDim2.fromOffset(22, cfg.YPos + 24)
 	btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	btn.BackgroundTransparency = 1
 	btn.BorderSizePixel = 0
 	btn.Text = ""
 	btn.AutoButtonColor = false
@@ -363,15 +890,15 @@ local function createActionCard(cfg)
 	local stroke = Instance.new("UIStroke")
 	stroke.Thickness = 1.6
 	stroke.Color = cfg.Accent
-	stroke.Transparency = 0.35
+	stroke.Transparency = 1
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = btn
 
-	-- Left Accent Bar
 	local leftBar = Instance.new("Frame")
 	leftBar.Size = UDim2.new(0, 4, 0.64, 0)
 	leftBar.Position = UDim2.new(0, 0, 0.18, 0)
 	leftBar.BackgroundColor3 = cfg.Accent
+	leftBar.BackgroundTransparency = 1
 	leftBar.BorderSizePixel = 0
 	leftBar.Parent = btn
 
@@ -379,54 +906,53 @@ local function createActionCard(cfg)
 	leftCorner.CornerRadius = UDim.new(1, 0)
 	leftCorner.Parent = leftBar
 
-	-- Top Tag
 	local tagLabel = Instance.new("TextLabel")
-	tagLabel.Size = UDim2.new(1, -66, 0, 15)
-	tagLabel.Position = UDim2.fromOffset(18, 11)
+	tagLabel.Size = UDim2.new(1, -66, 0, 14)
+	tagLabel.Position = UDim2.fromOffset(18, 9)
 	tagLabel.BackgroundTransparency = 1
 	tagLabel.Text = cfg.Tag
 	tagLabel.TextColor3 = cfg.Accent
+	tagLabel.TextTransparency = 1
 	tagLabel.TextXAlignment = Enum.TextXAlignment.Left
 	tagLabel.TextSize = 10
 	tagLabel.Font = Enum.Font.GothamBold
 	tagLabel.Parent = btn
 
-	-- Button Title
 	local titleText = Instance.new("TextLabel")
-	titleText.Size = UDim2.new(1, -66, 0, 25)
-	titleText.Position = UDim2.fromOffset(18, 26)
+	titleText.Size = UDim2.new(1, -66, 0, 24)
+	titleText.Position = UDim2.fromOffset(18, 23)
 	titleText.BackgroundTransparency = 1
 	titleText.Text = cfg.Title
 	titleText.TextColor3 = Color3.fromRGB(252, 255, 255)
+	titleText.TextTransparency = 1
 	titleText.TextXAlignment = Enum.TextXAlignment.Left
 	titleText.TextSize = 18
 	titleText.Font = Enum.Font.GothamBold
 	titleText.Parent = btn
 
-	-- Button Subtitle
 	local subText = Instance.new("TextLabel")
 	subText.Size = UDim2.new(1, -66, 0, 16)
-	subText.Position = UDim2.fromOffset(18, 52)
+	subText.Position = UDim2.fromOffset(18, 48)
 	subText.BackgroundTransparency = 1
 	subText.Text = cfg.Subtitle
 	subText.TextColor3 = Color3.fromRGB(185, 228, 250)
+	subText.TextTransparency = 1
 	subText.TextXAlignment = Enum.TextXAlignment.Left
 	subText.TextSize = 11
 	subText.Font = Enum.Font.GothamMedium
 	subText.Parent = btn
 
-	-- Clean Arrow
 	local arrow = Instance.new("TextLabel")
-	arrow.Size = UDim2.fromOffset(28, 76)
+	arrow.Size = UDim2.fromOffset(28, 72)
 	arrow.Position = UDim2.new(1, -36, 0, 0)
 	arrow.BackgroundTransparency = 1
 	arrow.Text = ">"
 	arrow.TextColor3 = cfg.Accent
+	arrow.TextTransparency = 1
 	arrow.TextSize = 21
 	arrow.Font = Enum.Font.GothamBold
 	arrow.Parent = btn
 
-	-- Light Sweep
 	local sheen = Instance.new("Frame")
 	sheen.Size = UDim2.new(0.36, 0, 2, 0)
 	sheen.Position = UDim2.fromScale(-0.5, -0.5)
@@ -460,24 +986,42 @@ local function createActionCard(cfg)
 
 	btn.MouseButton1Down:Connect(function()
 		TweenService:Create(btn, TweenInfo.new(0.07), {
-			Size = UDim2.new(1, -50, 0, 72),
+			Size = UDim2.new(1, -50, 0, 68),
 			Position = UDim2.fromOffset(25, cfg.YPos + 2),
 		}):Play()
 	end)
 
 	btn.MouseButton1Up:Connect(function()
 		TweenService:Create(btn, TweenInfo.new(0.11), {
-			Size = UDim2.new(1, -44, 0, 76),
+			Size = UDim2.new(1, -44, 0, 72),
 			Position = UDim2.fromOffset(22, cfg.YPos),
 		}):Play()
 	end)
 
-	return btn
+	local function reveal(delayTime)
+		task.delay(delayTime, function()
+			if not btn.Parent then
+				return
+			end
+			TweenService:Create(btn, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+				BackgroundTransparency = 0,
+				Position = UDim2.fromOffset(22, cfg.YPos),
+			}):Play()
+			TweenService:Create(stroke, TweenInfo.new(0.22), { Transparency = 0.35 }):Play()
+			TweenService:Create(leftBar, TweenInfo.new(0.22), { BackgroundTransparency = 0 }):Play()
+			TweenService:Create(tagLabel, TweenInfo.new(0.22), { TextTransparency = 0 }):Play()
+			TweenService:Create(titleText, TweenInfo.new(0.22), { TextTransparency = 0 }):Play()
+			TweenService:Create(subText, TweenInfo.new(0.22), { TextTransparency = 0 }):Play()
+			TweenService:Create(arrow, TweenInfo.new(0.22), { TextTransparency = 0 }):Play()
+		end)
+	end
+
+	return btn, reveal
 end
 
-local recommendedBtn = createActionCard({
+local recommendedBtn, revealRecommended = createActionCard({
 	Name = "RecommendedScriptButton",
-	YPos = 106,
+	YPos = 99,
 	Tag = "PRIMARY BUILD",
 	Title = "Recommended Script",
 	Subtitle = "Full stability and balanced performance",
@@ -486,9 +1030,9 @@ local recommendedBtn = createActionCard({
 	Accent = Color3.fromRGB(95, 235, 255),
 })
 
-local betaTestBtn = createActionCard({
+local betaTestBtn, revealBeta = createActionCard({
 	Name = "BetaTestScriptButton",
-	YPos = 194,
+	YPos = 179,
 	Tag = "PREVIEW BUILD",
 	Title = "Beta Test Script",
 	Subtitle = "Upcoming mechanics and active testing",
@@ -497,23 +1041,473 @@ local betaTestBtn = createActionCard({
 	Accent = Color3.fromRGB(155, 192, 255),
 })
 
--- Entrance Animation
-TweenService:Create(backdrop, TweenInfo.new(0.25), { BackgroundTransparency = 0.5 }):Play()
-TweenService:Create(uiScale, TweenInfo.new(0.34, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-	Scale = 1,
-}):Play()
+local talkBox = Instance.new("Frame")
+talkBox.Name = "ChannelTalkBox"
+talkBox.Size = UDim2.new(1, -44, 0, 68)
+talkBox.Position = UDim2.fromOffset(22, 259)
+talkBox.BackgroundColor3 = Color3.fromRGB(13, 30, 52)
+talkBox.BackgroundTransparency = 0.18
+talkBox.BorderSizePixel = 0
+talkBox.ClipsDescendants = true
+talkBox.ZIndex = 7
+talkBox.Parent = card
 
--- Continuous Frost Rim, Aura & Crystal Loop
+local talkCorner = Instance.new("UICorner")
+talkCorner.CornerRadius = UDim.new(0, 12)
+talkCorner.Parent = talkBox
+
+local talkStroke = Instance.new("UIStroke")
+talkStroke.Thickness = 1.4
+talkStroke.Color = Color3.fromRGB(125, 235, 255)
+talkStroke.Transparency = 0.35
+talkStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+talkStroke.Parent = talkBox
+
+local talkAccent = Instance.new("Frame")
+talkAccent.Size = UDim2.new(0, 3, 0.72, 0)
+talkAccent.Position = UDim2.new(0, 0, 0.14, 0)
+talkAccent.BackgroundColor3 = Color3.fromRGB(115, 235, 255)
+talkAccent.BorderSizePixel = 0
+talkAccent.ZIndex = 8
+talkAccent.Parent = talkBox
+
+local talkAccentCorner = Instance.new("UICorner")
+talkAccentCorner.CornerRadius = UDim.new(1, 0)
+talkAccentCorner.Parent = talkAccent
+
+local talkLabel = Instance.new("TextLabel")
+talkLabel.Name = "TalkText"
+talkLabel.Size = UDim2.new(1, -24, 1, -8)
+talkLabel.Position = UDim2.fromOffset(14, 4)
+talkLabel.BackgroundTransparency = 1
+talkLabel.Text = TALK_LINES[1]
+talkLabel.TextColor3 = Color3.fromRGB(220, 247, 255)
+talkLabel.TextWrapped = true
+talkLabel.TextXAlignment = Enum.TextXAlignment.Left
+talkLabel.TextYAlignment = Enum.TextYAlignment.Center
+talkLabel.TextSize = 13
+talkLabel.Font = Enum.Font.GothamBold
+talkLabel.ZIndex = 9
+talkLabel.Parent = talkBox
+
+task.spawn(function()
+	local currentIndex = 1
+	while screenGui.Parent do
+		task.wait(5)
+		if not screenGui.Parent then
+			break
+		end
+
+		local nextIndex = math.random(1, #TALK_LINES)
+		if nextIndex == currentIndex then
+			nextIndex = (currentIndex % #TALK_LINES) + 1
+		end
+		currentIndex = nextIndex
+
+		TweenService:Create(talkStroke, TweenInfo.new(0.2), { Transparency = 0.05 }):Play()
+		local slideOut = TweenService:Create(
+			talkLabel,
+			TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{ TextTransparency = 1, Position = UDim2.fromOffset(24, 4) }
+		)
+		slideOut:Play()
+		slideOut.Completed:Wait()
+
+		if not screenGui.Parent then
+			break
+		end
+
+		talkLabel.Text = TALK_LINES[currentIndex]
+		talkLabel.Position = UDim2.fromOffset(6, 4)
+
+		local slideIn = TweenService:Create(
+			talkLabel,
+			TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+			{ TextTransparency = 0, Position = UDim2.fromOffset(14, 4) }
+		)
+		slideIn:Play()
+		TweenService:Create(talkStroke, TweenInfo.new(0.45), { Transparency = 0.4 }):Play()
+	end
+end)
+
+local suggestSection = Instance.new("Frame")
+suggestSection.Name = "SuggestionSection"
+suggestSection.Size = UDim2.new(1, -44, 0, 106)
+suggestSection.Position = UDim2.fromOffset(22, 336)
+suggestSection.BackgroundColor3 = Color3.fromRGB(11, 24, 42)
+suggestSection.BackgroundTransparency = 0.22
+suggestSection.BorderSizePixel = 0
+suggestSection.ClipsDescendants = true
+suggestSection.ZIndex = 7
+suggestSection.Parent = card
+
+local suggestCorner = Instance.new("UICorner")
+suggestCorner.CornerRadius = UDim.new(0, 12)
+suggestCorner.Parent = suggestSection
+
+local suggestStroke = Instance.new("UIStroke")
+suggestStroke.Thickness = 1.35
+suggestStroke.Color = Color3.fromRGB(105, 225, 255)
+suggestStroke.Transparency = 0.35
+suggestStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+suggestStroke.Parent = suggestSection
+
+local suggestSweep = Instance.new("Frame")
+suggestSweep.Size = UDim2.new(0.32, 0, 2, 0)
+suggestSweep.Position = UDim2.fromScale(-0.45, -0.5)
+suggestSweep.Rotation = 20
+suggestSweep.BackgroundColor3 = Color3.fromRGB(185, 245, 255)
+suggestSweep.BackgroundTransparency = 0.9
+suggestSweep.BorderSizePixel = 0
+suggestSweep.ZIndex = 7
+suggestSweep.Parent = suggestSection
+
+task.spawn(function()
+	while screenGui.Parent do
+		suggestSweep.Position = UDim2.fromScale(-0.45, -0.5)
+		local sw = TweenService:Create(
+			suggestSweep,
+			TweenInfo.new(1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+			{ Position = UDim2.fromScale(1.35, -0.5) }
+		)
+		sw:Play()
+		sw.Completed:Wait()
+		task.wait(3.2)
+	end
+end)
+
+local suggestBox = Instance.new("TextBox")
+suggestBox.Name = "SuggestionInput"
+suggestBox.Size = UDim2.new(1, -104, 0, 56)
+suggestBox.Position = UDim2.fromOffset(10, 10)
+suggestBox.BackgroundColor3 = Color3.fromRGB(7, 15, 27)
+suggestBox.BackgroundTransparency = 0.12
+suggestBox.BorderSizePixel = 0
+suggestBox.ClearTextOnFocus = false
+suggestBox.MultiLine = false
+suggestBox.TextWrapped = true
+suggestBox.Text = ""
+suggestBox.PlaceholderText = "Type suggestion (max 100 chars)..."
+suggestBox.PlaceholderColor3 = Color3.fromRGB(130, 175, 205)
+suggestBox.TextColor3 = Color3.fromRGB(245, 252, 255)
+suggestBox.TextSize = 12
+suggestBox.TextXAlignment = Enum.TextXAlignment.Left
+suggestBox.TextYAlignment = Enum.TextYAlignment.Top
+suggestBox.Font = Enum.Font.GothamMedium
+suggestBox.ZIndex = 8
+suggestBox.Parent = suggestSection
+
+local boxCorner = Instance.new("UICorner")
+boxCorner.CornerRadius = UDim.new(0, 9)
+boxCorner.Parent = suggestBox
+
+local boxStroke = Instance.new("UIStroke")
+boxStroke.Thickness = 1
+boxStroke.Color = Color3.fromRGB(95, 210, 245)
+boxStroke.Transparency = 0.6
+boxStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+boxStroke.Parent = suggestBox
+
+local boxPad = Instance.new("UIPadding")
+boxPad.PaddingLeft = UDim.new(0, 9)
+boxPad.PaddingRight = UDim.new(0, 9)
+boxPad.PaddingTop = UDim.new(0, 7)
+boxPad.PaddingBottom = UDim.new(0, 7)
+boxPad.Parent = suggestBox
+
+local charCountLabel = Instance.new("TextLabel")
+charCountLabel.Name = "CharCounter"
+charCountLabel.Size = UDim2.fromOffset(90, 20)
+charCountLabel.Position = UDim2.new(1, -100, 0, 74)
+charCountLabel.BackgroundTransparency = 1
+charCountLabel.Text = "0/" .. tostring(MAX_CHARS)
+charCountLabel.TextColor3 = Color3.fromRGB(145, 225, 250)
+charCountLabel.TextXAlignment = Enum.TextXAlignment.Right
+charCountLabel.TextSize = 11
+charCountLabel.Font = Enum.Font.GothamBold
+charCountLabel.ZIndex = 8
+charCountLabel.Parent = suggestSection
+
+local isUpdatingText = false
+suggestBox:GetPropertyChangedSignal("Text"):Connect(function()
+	if isUpdatingText then
+		return
+	end
+	local raw = suggestBox.Text
+	local sanitized = (string.gsub(raw, "[\r\n]", " "))
+	local clamped, charCount = clampToMaxChars(sanitized, MAX_CHARS)
+
+	if clamped ~= raw then
+		isUpdatingText = true
+		suggestBox.Text = clamped
+		suggestBox.CursorPosition = #clamped + 1
+		isUpdatingText = false
+	end
+
+	charCountLabel.Text = tostring(charCount) .. "/" .. tostring(MAX_CHARS)
+	if charCount >= MAX_CHARS then
+		charCountLabel.TextColor3 = Color3.fromRGB(255, 195, 115)
+	else
+		charCountLabel.TextColor3 = Color3.fromRGB(145, 225, 250)
+	end
+end)
+
+suggestBox.Focused:Connect(function()
+	TweenService:Create(boxStroke, TweenInfo.new(0.15), { Transparency = 0.05, Color = Color3.fromRGB(155, 242, 255) }):Play()
+	TweenService:Create(suggestStroke, TweenInfo.new(0.15), { Transparency = 0.1 }):Play()
+end)
+
+suggestBox.FocusLost:Connect(function()
+	TweenService:Create(boxStroke, TweenInfo.new(0.15), { Transparency = 0.6, Color = Color3.fromRGB(95, 210, 245) }):Play()
+	TweenService:Create(suggestStroke, TweenInfo.new(0.15), { Transparency = 0.35 }):Play()
+end)
+
+local sendSuggestBtn = Instance.new("TextButton")
+sendSuggestBtn.Name = "SendSuggestionButton"
+sendSuggestBtn.Size = UDim2.fromOffset(82, 56)
+sendSuggestBtn.Position = UDim2.new(1, -92, 0, 10)
+sendSuggestBtn.BackgroundColor3 = Color3.fromRGB(20, 98, 148)
+sendSuggestBtn.BorderSizePixel = 0
+sendSuggestBtn.Text = "Send"
+sendSuggestBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+sendSuggestBtn.TextSize = 12
+sendSuggestBtn.Font = Enum.Font.GothamBold
+sendSuggestBtn.AutoButtonColor = false
+sendSuggestBtn.ZIndex = 8
+sendSuggestBtn.Parent = suggestSection
+
+local sendCorner = Instance.new("UICorner")
+sendCorner.CornerRadius = UDim.new(0, 9)
+sendCorner.Parent = sendSuggestBtn
+
+local sendStroke = Instance.new("UIStroke")
+sendStroke.Thickness = 1.2
+sendStroke.Color = Color3.fromRGB(115, 235, 255)
+sendStroke.Transparency = 0.25
+sendStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+sendStroke.Parent = sendSuggestBtn
+
+sendSuggestBtn.MouseEnter:Connect(function()
+	if getRemainingCooldown() <= 0 then
+		TweenService:Create(sendSuggestBtn, TweenInfo.new(0.12), { BackgroundColor3 = Color3.fromRGB(32, 130, 192) }):Play()
+		TweenService:Create(sendStroke, TweenInfo.new(0.12), { Transparency = 0 }):Play()
+	end
+end)
+
+sendSuggestBtn.MouseLeave:Connect(function()
+	if getRemainingCooldown() <= 0 then
+		TweenService:Create(sendSuggestBtn, TweenInfo.new(0.12), { BackgroundColor3 = Color3.fromRGB(20, 98, 148) }):Play()
+		TweenService:Create(sendStroke, TweenInfo.new(0.12), { Transparency = 0.25 }):Play()
+	end
+end)
+
+sendSuggestBtn.MouseButton1Down:Connect(function()
+	TweenService:Create(sendSuggestBtn, TweenInfo.new(0.07), {
+		Size = UDim2.fromOffset(78, 52),
+		Position = UDim2.new(1, -90, 0, 12),
+	}):Play()
+end)
+
+sendSuggestBtn.MouseButton1Up:Connect(function()
+	TweenService:Create(sendSuggestBtn, TweenInfo.new(0.11), {
+		Size = UDim2.fromOffset(82, 56),
+		Position = UDim2.new(1, -92, 0, 10),
+	}):Play()
+end)
+
+local cooldownStatusLabel = Instance.new("TextLabel")
+cooldownStatusLabel.Name = "CooldownStatus"
+cooldownStatusLabel.Size = UDim2.new(1, -115, 0, 20)
+cooldownStatusLabel.Position = UDim2.fromOffset(10, 74)
+cooldownStatusLabel.BackgroundTransparency = 1
+cooldownStatusLabel.Text = "Ready • 1 per hour"
+cooldownStatusLabel.TextColor3 = Color3.fromRGB(165, 215, 240)
+cooldownStatusLabel.TextXAlignment = Enum.TextXAlignment.Left
+cooldownStatusLabel.TextSize = 11
+cooldownStatusLabel.Font = Enum.Font.GothamMedium
+cooldownStatusLabel.ZIndex = 8
+cooldownStatusLabel.Parent = suggestSection
+
+local function pulseSuggestError(msg)
+	cooldownStatusLabel.Text = msg
+	cooldownStatusLabel.TextColor3 = Color3.fromRGB(255, 120, 130)
+	local origY = 336
+	TweenService:Create(suggestStroke, TweenInfo.new(0.12), { Color = Color3.fromRGB(255, 95, 115), Transparency = 0 }):Play()
+	for _, offsetX in ipairs({ -5, 5, -3, 3, 0 }) do
+		local t = TweenService:Create(suggestSection, TweenInfo.new(0.045), {
+			Position = UDim2.fromOffset(22 + offsetX, origY),
+		})
+		t:Play()
+		t.Completed:Wait()
+	end
+	TweenService:Create(suggestStroke, TweenInfo.new(0.25), { Color = Color3.fromRGB(105, 225, 255), Transparency = 0.35 }):Play()
+end
+
+local function refreshCooldownUI()
+	local rem = getRemainingCooldown()
+	if rem > 0 then
+		sendSuggestBtn.BackgroundColor3 = Color3.fromRGB(45, 58, 76)
+		sendSuggestBtn.Text = formatCooldownTime(rem)
+		cooldownStatusLabel.Text = "Cooldown: " .. formatCooldownTime(rem) .. " left"
+		cooldownStatusLabel.TextColor3 = Color3.fromRGB(255, 195, 115)
+	else
+		sendSuggestBtn.BackgroundColor3 = Color3.fromRGB(20, 98, 148)
+		sendSuggestBtn.Text = "Send"
+		cooldownStatusLabel.Text = "Ready • 1 per hour"
+		cooldownStatusLabel.TextColor3 = Color3.fromRGB(145, 235, 255)
+	end
+end
+
+refreshCooldownUI()
+
+task.spawn(function()
+	while screenGui.Parent do
+		task.wait(15)
+		if screenGui.Parent then
+			refreshCooldownUI()
+		end
+	end
+end)
+
+local isSendingSuggestion = false
+
+sendSuggestBtn.Activated:Connect(function()
+	if isSendingSuggestion then
+		return
+	end
+
+	local rem = getRemainingCooldown()
+	if rem > 0 then
+		refreshCooldownUI()
+		pulseSuggestError("Wait " .. formatCooldownTime(rem) .. " before sending again.")
+		return
+	end
+
+	local trimmed = (string.gsub(suggestBox.Text, "^%s*(.-)%s*$", "%1"))
+	local clampedText, charCount = clampToMaxChars(trimmed, MAX_CHARS)
+	if charCount < 2 then
+		pulseSuggestError("Type at least 2 characters.")
+		return
+	end
+
+	isSendingSuggestion = true
+	sendSuggestBtn.Text = "..."
+	cooldownStatusLabel.Text = "Sending..."
+	cooldownStatusLabel.TextColor3 = Color3.fromRGB(175, 238, 255)
+
+	task.spawn(function()
+		local playerName = localPlayer and localPlayer.Name or "Unknown"
+		local userId = localPlayer and localPlayer.UserId or 0
+
+		local okSent, errMsg = postDiscordWebhook({
+			username = "FrostRblx ScriptHub",
+			embeds = {
+				{
+					title = "New Suggestion — Fight In A Town",
+					description = clampedText,
+					color = 39167,
+					fields = {
+						{
+							name = "Player",
+							value = playerName .. " (" .. tostring(userId) .. ")",
+							inline = true,
+						},
+						{
+							name = "Length",
+							value = tostring(charCount) .. "/" .. tostring(MAX_CHARS),
+							inline = true,
+						},
+					},
+				},
+			},
+		})
+
+		isSendingSuggestion = false
+
+		if okSent then
+			lastSuggestionTimestamp = os.time()
+			saveLastSuggestionTime(lastSuggestionTimestamp)
+			isUpdatingText = true
+			suggestBox.Text = ""
+			isUpdatingText = false
+			charCountLabel.Text = "0/" .. tostring(MAX_CHARS)
+			charCountLabel.TextColor3 = Color3.fromRGB(145, 225, 250)
+			local relX = (sendSuggestBtn.AbsolutePosition.X + sendSuggestBtn.AbsoluteSize.X * 0.5) - card.AbsolutePosition.X
+			local relY = (sendSuggestBtn.AbsolutePosition.Y + sendSuggestBtn.AbsoluteSize.Y * 0.5) - card.AbsolutePosition.Y
+			spawnFrostBurst(Vector2.new(relX, relY), Color3.fromRGB(95, 235, 255))
+			refreshCooldownUI()
+		else
+			sendSuggestBtn.Text = "Send"
+			pulseSuggestError(tostring(errMsg))
+		end
+	end)
+end)
+
+task.spawn(function()
+	targetScale = computeTargetScale()
+	TweenService:Create(backdrop, TweenInfo.new(0.18), { BackgroundTransparency = 0.52 }):Play()
+
+	introFlash.BackgroundTransparency = 0.32
+	TweenService:Create(introFlash, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+		BackgroundTransparency = 1,
+	}):Play()
+
+	local snapIn = TweenService:Create(
+		uiScale,
+		TweenInfo.new(0.22, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out),
+		{ Scale = targetScale * 0.96 }
+	)
+	snapIn:Play()
+	snapIn.Completed:Wait()
+
+	TweenService:Create(
+		uiScale,
+		TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		{ Scale = targetScale }
+	):Play()
+
+	TweenService:Create(titleLabel, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+		Position = UDim2.fromOffset(0, 0),
+		TextTransparency = 0,
+	}):Play()
+
+	task.delay(0.07, function()
+		if verifiedBadge.Parent then
+			TweenService:Create(verifiedBadge, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+				Position = UDim2.fromOffset(measuredWidth + badgeGapPx, math.floor((38 - badgeSizePx) / 2)),
+				ImageTransparency = 0,
+			}):Play()
+		end
+	end)
+
+	TweenService:Create(divider, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+		Size = UDim2.new(1, -44, 0, 1),
+	}):Play()
+
+	revealRecommended(0.11)
+	revealBeta(0.18)
+end)
+
+if workspace.CurrentCamera then
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+		if screenGui.Parent then
+			targetScale = computeTargetScale()
+			uiScale.Scale = targetScale
+		end
+	end)
+end
+
 local renderConn = RunService.RenderStepped:Connect(function(dt)
 	if not screenGui.Parent then
 		return
 	end
 
-	rimGrad.Rotation = (rimGrad.Rotation + dt * 50) % 360
-	auraGrad.Rotation = (auraGrad.Rotation - dt * 32) % 360
+	rimGrad.Rotation = (rimGrad.Rotation + dt * 58) % 360
+	auraGrad.Rotation = (auraGrad.Rotation - dt * 36) % 360
 
-	local pulse = 0.85 + math.sin(os.clock() * 2.5) * 0.04
-	outerAura.BackgroundTransparency = pulse
+	local clockNow = os.clock()
+	outerAura.BackgroundTransparency = 0.85 + math.sin(clockNow * 2.8) * 0.045
+	pillStroke.Transparency = 0.25 + math.cos(clockNow * 3.4) * 0.15
 
 	for _, sData in ipairs(shards) do
 		local obj = sData.obj
@@ -531,72 +1525,134 @@ local renderConn = RunService.RenderStepped:Connect(function(dt)
 	end
 end)
 
--- Frost Scanline Loop
 task.spawn(function()
 	while screenGui.Parent do
 		scanLine.Position = UDim2.fromScale(0, -0.05)
 		local sweep = TweenService:Create(
 			scanLine,
-			TweenInfo.new(1.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+			TweenInfo.new(1.35, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
 			{ Position = UDim2.fromScale(0, 1.05) }
 		)
 		sweep:Play()
 		sweep.Completed:Wait()
-		task.wait(2.1)
+		task.wait(1.9)
 	end
 end)
 
--- Launch & Destroy Handler
-local isLaunching = false
+local isClosing = false
 
-local function launchLoadstring(url)
-	if isLaunching then
+local function destroyHubCleanly()
+	if renderConn then
+		pcall(function()
+			renderConn:Disconnect()
+		end)
+		renderConn = nil
+	end
+	if screenGui and screenGui.Parent then
+		pcall(function()
+			screenGui:Destroy()
+		end)
+	end
+end
+
+local function closeGui(callbackAfterDestroy)
+	if isClosing then
 		return
 	end
-	isLaunching = true
+	isClosing = true
 
-	if renderConn then
-		renderConn:Disconnect()
-	end
-
+	introFlash.BackgroundTransparency = 0.65
+	TweenService:Create(introFlash, TweenInfo.new(0.16), { BackgroundTransparency = 1 }):Play()
 	TweenService:Create(backdrop, TweenInfo.new(0.15), { BackgroundTransparency = 1 }):Play()
 	local exitTween = TweenService:Create(
 		uiScale,
 		TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-		{ Scale = 0.72 }
+		{ Scale = targetScale * 0.78 }
 	)
 	exitTween:Play()
-	exitTween.Completed:Wait()
 
-	screenGui:Destroy()
+	task.delay(0.16, function()
+		destroyHubCleanly()
+		if callbackAfterDestroy then
+			callbackAfterDestroy()
+		end
+	end)
+end
 
-	task.spawn(function()
-		local okFetch, sourceOrErr = pcall(function()
-			return game:HttpGet(url)
+local function openYouTubeChannel()
+	local opened = false
+	pcall(function()
+		GuiService:OpenBrowserWindow(YOUTUBE_CHANNEL_URL)
+		opened = true
+	end)
+
+	if not opened and type(setclipboard) == "function" then
+		pcall(function()
+			setclipboard(YOUTUBE_CHANNEL_URL)
 		end)
+	end
+end
 
+local function executeRemoteScript(url)
+	task.spawn(function()
+		local okFetch, sourceOrErr = fetchRemoteText(url)
 		if not okFetch or type(sourceOrErr) ~= "string" then
-			warn("[FrostRblx ScriptHub] Failed to fetch script: " .. tostring(sourceOrErr))
+			warn("[FrostRblx ScriptHub] Fetch failed: " .. tostring(sourceOrErr))
 			return
 		end
 
-		local compiledFn, compileErr = loadstring(sourceOrErr)
-		if not compiledFn then
-			warn("[FrostRblx ScriptHub] Compile error: " .. tostring(compileErr))
+		local okCompile, fnOrErr = compileSource(sourceOrErr)
+		if not okCompile or type(fnOrErr) ~= "function" then
+			warn("[FrostRblx ScriptHub] Compile failed: " .. tostring(fnOrErr))
 			return
 		end
 
-		local okRun, runErr = pcall(compiledFn)
+		local okRun, runErr = pcall(fnOrErr)
 		if not okRun then
 			warn("[FrostRblx ScriptHub] Runtime error: " .. tostring(runErr))
 		end
 	end)
 end
 
+local function handleScriptButton(btn, url, burstColor)
+	local relX = (btn.AbsolutePosition.X + btn.AbsoluteSize.X * 0.5) - card.AbsolutePosition.X
+	local relY = (btn.AbsolutePosition.Y + btn.AbsoluteSize.Y * 0.5) - card.AbsolutePosition.Y
+	spawnFrostBurst(Vector2.new(relX, relY), burstColor)
+
+	executeRemoteScript(url)
+
+	if not isClosing then
+		isClosing = true
+		introFlash.BackgroundTransparency = 0.65
+		TweenService:Create(introFlash, TweenInfo.new(0.16), { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(backdrop, TweenInfo.new(0.15), { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(
+			uiScale,
+			TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{ Scale = targetScale * 0.78 }
+		):Play()
+
+		task.delay(0.16, function()
+			destroyHubCleanly()
+		end)
+	end
+end
+
+ytButton.Activated:Connect(function()
+	local relX = (ytButton.AbsolutePosition.X + ytButton.AbsoluteSize.X * 0.5) - card.AbsolutePosition.X
+	local relY = (ytButton.AbsolutePosition.Y + ytButton.AbsoluteSize.Y * 0.5) - card.AbsolutePosition.Y
+	spawnFrostBurst(Vector2.new(relX, relY), Color3.fromRGB(255, 85, 105))
+	openYouTubeChannel()
+end)
+
+closeBtn.Activated:Connect(function()
+	closeGui(nil)
+end)
+
 recommendedBtn.Activated:Connect(function()
-	launchLoadstring(RECOMMENDED_URL)
+	handleScriptButton(recommendedBtn, RECOMMENDED_URL, Color3.fromRGB(95, 235, 255))
 end)
 
 betaTestBtn.Activated:Connect(function()
-	launchLoadstring(BETA_TEST_URL)
+	handleScriptButton(betaTestBtn, BETA_TEST_URL, Color3.fromRGB(155, 192, 255))
 end)
