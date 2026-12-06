@@ -1,4 +1,5 @@
 local Players = game:GetService("Players")
+local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 
@@ -10,9 +11,8 @@ if playerGui:FindFirstChild("FrostRblxScriptHub") then
 	playerGui.FrostRblxScriptHub:Destroy()
 end
 
--- Replace these with your actual script URLs
-local RECOMMENDED_URL = "loadstring(game:HttpGet("https://raw.githubusercontent.com/upcloudfrost1-dev/FrostRblx-Fight-In-A-Town/refs/heads/main/FrostRblxUi.txt"))()"
-local BETA_TEST_URL = "loadstring(game:HttpGet("https://raw.githubusercontent.com/upcloudfrost1-dev/FrostRblx-Fight-In-A-Town/refs/heads/main/update3.txt"))()"
+local RECOMMENDED_URL = "https://raw.githubusercontent.com/upcloudfrost1-dev/FrostRblx-Fight-In-A-Town/refs/heads/main/FrostRblxUi.txt"
+local BETA_TEST_URL = "https://raw.githubusercontent.com/upcloudfrost1-dev/FrostRblx-Fight-In-A-Town/refs/heads/main/update3.txt"
 
 -- Verified badge decal asset ID (71326541180468)
 local VERIFIED_BADGE_IMAGE = "rbxthumb://type=Asset&id=71326541180468&w=150&h=150"
@@ -245,7 +245,7 @@ hubText.Font = Enum.Font.GothamBold
 hubText.ZIndex = 8
 hubText.Parent = hubPill
 
--- Title Row (FIGHT IN A TOWN + Verified Badge Decal)
+-- Title Row (FIGHT IN A TOWN + Tightly Positioned Verified Badge)
 local titleRow = Instance.new("Frame")
 titleRow.Name = "TitleRow"
 titleRow.Size = UDim2.new(1, -44, 0, 38)
@@ -254,16 +254,20 @@ titleRow.BackgroundTransparency = 1
 titleRow.ZIndex = 7
 titleRow.Parent = card
 
+local titleTextValue = "FIGHT IN A TOWN"
+local titleFont = Enum.Font.GothamBlack
+local titleSize = 25
+
 local titleLabel = Instance.new("TextLabel")
 titleLabel.Name = "GameTitle"
-titleLabel.Size = UDim2.new(1, -38, 1, 0)
+titleLabel.Size = UDim2.new(1, -36, 1, 0)
 titleLabel.Position = UDim2.fromOffset(0, 0)
 titleLabel.BackgroundTransparency = 1
-titleLabel.Text = "FIGHT IN A TOWN"
+titleLabel.Text = titleTextValue
 titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
 titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-titleLabel.TextSize = 26
-titleLabel.Font = Enum.Font.GothamBlack
+titleLabel.TextSize = titleSize
+titleLabel.Font = titleFont
 titleLabel.ZIndex = 8
 titleLabel.Parent = titleRow
 
@@ -276,11 +280,28 @@ titleGrad.Color = ColorSequence.new({
 titleGrad.Rotation = 90
 titleGrad.Parent = titleLabel
 
--- Verified Badge Decal ImageLabel next to Title
+-- Measure exact rendered width of the title so the badge sits right beside it
+local badgeSizePx = 22
+local badgeGapPx = 7
+local measuredWidth = 248
+
+local params = Instance.new("GetTextBoundsParams")
+params.Text = titleTextValue
+params.Font = Font.fromEnum(titleFont)
+params.Size = titleSize
+params.Width = 500
+
+local okBounds, bounds = pcall(function()
+	return TextService:GetTextBoundsAsync(params)
+end)
+if okBounds and bounds then
+	measuredWidth = bounds.X
+end
+
 local verifiedBadge = Instance.new("ImageLabel")
 verifiedBadge.Name = "VerifiedBadge"
-verifiedBadge.Size = UDim2.fromOffset(26, 26)
-verifiedBadge.Position = UDim2.new(1, -28, 0.5, -13)
+verifiedBadge.Size = UDim2.fromOffset(badgeSizePx, badgeSizePx)
+verifiedBadge.Position = UDim2.fromOffset(measuredWidth + badgeGapPx, math.floor((38 - badgeSizePx) / 2))
 verifiedBadge.BackgroundTransparency = 1
 verifiedBadge.Image = VERIFIED_BADGE_IMAGE
 verifiedBadge.ScaleType = Enum.ScaleType.Fit
@@ -288,7 +309,7 @@ verifiedBadge.ZIndex = 8
 verifiedBadge.Parent = titleRow
 
 local badgeCorner = Instance.new("UICorner")
-badgeCorner.CornerRadius = UDim.new(0, 6)
+badgeCorner.CornerRadius = UDim.new(0, 5)
 badgeCorner.Parent = verifiedBadge
 
 -- Glowing Frost Divider
@@ -313,7 +334,7 @@ divGrad.Transparency = NumberSequence.new({
 })
 divGrad.Parent = divider
 
--- Clean Button Builder (No emojis inside buttons)
+-- Clean Button Builder (Zero emojis inside buttons)
 local function createActionCard(cfg)
 	local btn = Instance.new("TextButton")
 	btn.Name = cfg.Name
