@@ -1,0 +1,602 @@
+local Players = game:GetService("Players")
+local TextService = game:GetService("TextService")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- Remove any existing instance before creating a new one
+if playerGui:FindFirstChild("FrostRblxScriptHub") then
+	playerGui.FrostRblxScriptHub:Destroy()
+end
+
+local RECOMMENDED_URL = "https://raw.githubusercontent.com/upcloudfrost1-dev/FrostRblx-Fight-In-A-Town/refs/heads/main/FrostRblxUi.txt"
+local BETA_TEST_URL = "https://raw.githubusercontent.com/upcloudfrost1-dev/FrostRblx-Fight-In-A-Town/refs/heads/main/update3.txt"
+
+-- Verified badge decal asset ID (71326541180468)
+local VERIFIED_BADGE_IMAGE = "rbxthumb://type=Asset&id=71326541180468&w=150&h=150"
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "FrostRblxScriptHub"
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.Parent = playerGui
+
+-- Fullscreen Backdrop
+local backdrop = Instance.new("Frame")
+backdrop.Name = "Backdrop"
+backdrop.Size = UDim2.fromScale(1, 1)
+backdrop.BackgroundColor3 = Color3.fromRGB(2, 7, 14)
+backdrop.BackgroundTransparency = 1
+backdrop.BorderSizePixel = 0
+backdrop.Parent = screenGui
+
+-- Main Container
+local container = Instance.new("Frame")
+container.Name = "Container"
+container.Size = UDim2.fromOffset(412, 294)
+container.Position = UDim2.fromScale(0.5, 0.5)
+container.AnchorPoint = Vector2.new(0.5, 0.5)
+container.BackgroundTransparency = 1
+container.Parent = screenGui
+
+local uiScale = Instance.new("UIScale")
+uiScale.Scale = 0.72
+uiScale.Parent = container
+
+-- Outer Frost Aura Glow
+local outerAura = Instance.new("Frame")
+outerAura.Name = "OuterAura"
+outerAura.Size = UDim2.new(1, 22, 1, 22)
+outerAura.Position = UDim2.fromOffset(-11, -11)
+outerAura.BackgroundColor3 = Color3.fromRGB(40, 195, 255)
+outerAura.BackgroundTransparency = 0.88
+outerAura.BorderSizePixel = 0
+outerAura.ZIndex = 1
+outerAura.Parent = container
+
+local auraCorner = Instance.new("UICorner")
+auraCorner.CornerRadius = UDim.new(0, 28)
+auraCorner.Parent = outerAura
+
+local auraGrad = Instance.new("UIGradient")
+auraGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 220, 255)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(190, 246, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(25, 110, 255)),
+})
+auraGrad.Parent = outerAura
+
+-- Main Card
+local card = Instance.new("Frame")
+card.Name = "MainCard"
+card.Size = UDim2.fromScale(1, 1)
+card.BackgroundColor3 = Color3.fromRGB(8, 15, 26)
+card.BorderSizePixel = 0
+card.ClipsDescendants = true
+card.ZIndex = 2
+card.Parent = container
+
+local cardCorner = Instance.new("UICorner")
+cardCorner.CornerRadius = UDim.new(0, 20)
+cardCorner.Parent = card
+
+-- Rotating Prismatic Frost Border
+local cardStroke = Instance.new("UIStroke")
+cardStroke.Thickness = 2.2
+cardStroke.Color = Color3.fromRGB(255, 255, 255)
+cardStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+cardStroke.Parent = card
+
+local rimGrad = Instance.new("UIGradient")
+rimGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(80, 232, 255)),
+	ColorSequenceKeypoint.new(0.35, Color3.fromRGB(245, 254, 255)),
+	ColorSequenceKeypoint.new(0.7, Color3.fromRGB(45, 145, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(80, 232, 255)),
+})
+rimGrad.Rotation = 15
+rimGrad.Parent = cardStroke
+
+-- Deep Ice Surface Gradient
+local bgGrad = Instance.new("UIGradient")
+bgGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(17, 36, 62)),
+	ColorSequenceKeypoint.new(0.45, Color3.fromRGB(8, 16, 28)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(4, 9, 17)),
+})
+bgGrad.Rotation = 138
+bgGrad.Parent = card
+
+-- Subtle Frost Grid Overlay
+local gridLayer = Instance.new("Frame")
+gridLayer.Name = "FrostGrid"
+gridLayer.Size = UDim2.fromScale(1, 1)
+gridLayer.BackgroundTransparency = 1
+gridLayer.ZIndex = 3
+gridLayer.Parent = card
+
+for i = 1, 5 do
+	local vLine = Instance.new("Frame")
+	vLine.Size = UDim2.new(0, 1, 1, 0)
+	vLine.Position = UDim2.fromScale(i / 6, 0)
+	vLine.BackgroundColor3 = Color3.fromRGB(115, 220, 255)
+	vLine.BackgroundTransparency = 0.94
+	vLine.BorderSizePixel = 0
+	vLine.Parent = gridLayer
+end
+
+for j = 1, 3 do
+	local hLine = Instance.new("Frame")
+	hLine.Size = UDim2.new(1, 0, 0, 1)
+	hLine.Position = UDim2.fromScale(0, j / 4)
+	hLine.BackgroundColor3 = Color3.fromRGB(115, 220, 255)
+	hLine.BackgroundTransparency = 0.94
+	hLine.BorderSizePixel = 0
+	hLine.Parent = gridLayer
+end
+
+-- Drifting Ice Shards
+local shardLayer = Instance.new("Frame")
+shardLayer.Name = "ShardLayer"
+shardLayer.Size = UDim2.fromScale(1, 1)
+shardLayer.BackgroundTransparency = 1
+shardLayer.ZIndex = 4
+shardLayer.Parent = card
+
+local shards = {}
+for i = 1, 22 do
+	local px = math.random(3, 8)
+	local s = Instance.new("Frame")
+	s.Size = UDim2.fromOffset(px, px)
+	s.Position = UDim2.fromScale(math.random(), math.random())
+	s.Rotation = 45
+	s.BackgroundColor3 = (i % 2 == 0) and Color3.fromRGB(115, 235, 255) or Color3.fromRGB(238, 252, 255)
+	s.BackgroundTransparency = math.random(45, 80) / 100
+	s.BorderSizePixel = 0
+	s.Parent = shardLayer
+
+	local sCorner = Instance.new("UICorner")
+	sCorner.CornerRadius = UDim.new(0, 2)
+	sCorner.Parent = s
+
+	table.insert(shards, {
+		obj = s,
+		rise = math.random(9, 23) / 100,
+		drift = math.random(-7, 7) / 100,
+		spin = math.random(-75, 75),
+	})
+end
+
+-- Scanning Frost Laser Line
+local scanLine = Instance.new("Frame")
+scanLine.Name = "ScanLine"
+scanLine.Size = UDim2.new(1, 0, 0, 2)
+scanLine.Position = UDim2.fromScale(0, -0.05)
+scanLine.BackgroundColor3 = Color3.fromRGB(175, 245, 255)
+scanLine.BackgroundTransparency = 0.5
+scanLine.BorderSizePixel = 0
+scanLine.ZIndex = 5
+scanLine.Parent = card
+
+local scanGrad = Instance.new("UIGradient")
+scanGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 210, 255)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 210, 255)),
+})
+scanGrad.Transparency = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 1),
+	NumberSequenceKeypoint.new(0.5, 0.1),
+	NumberSequenceKeypoint.new(1, 1),
+})
+scanGrad.Parent = scanLine
+
+-- Top Frost Crest
+local topCrest = Instance.new("Frame")
+topCrest.Size = UDim2.new(0.66, 0, 0, 3)
+topCrest.Position = UDim2.fromScale(0.17, 0)
+topCrest.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+topCrest.BorderSizePixel = 0
+topCrest.ZIndex = 7
+topCrest.Parent = card
+
+local crestCorner = Instance.new("UICorner")
+crestCorner.CornerRadius = UDim.new(1, 0)
+crestCorner.Parent = topCrest
+
+local crestGrad = Instance.new("UIGradient")
+crestGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 215, 255)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 215, 255)),
+})
+crestGrad.Parent = topCrest
+
+-- Header Pill (Keeps the title emoji ❄)
+local hubPill = Instance.new("Frame")
+hubPill.Size = UDim2.fromOffset(186, 25)
+hubPill.Position = UDim2.fromOffset(22, 18)
+hubPill.BackgroundColor3 = Color3.fromRGB(15, 43, 72)
+hubPill.BackgroundTransparency = 0.2
+hubPill.BorderSizePixel = 0
+hubPill.ZIndex = 7
+hubPill.Parent = card
+
+local pillCorner = Instance.new("UICorner")
+pillCorner.CornerRadius = UDim.new(1, 0)
+pillCorner.Parent = hubPill
+
+local pillStroke = Instance.new("UIStroke")
+pillStroke.Thickness = 1
+pillStroke.Color = Color3.fromRGB(115, 232, 255)
+pillStroke.Transparency = 0.35
+pillStroke.Parent = hubPill
+
+local hubText = Instance.new("TextLabel")
+hubText.Size = UDim2.fromScale(1, 1)
+hubText.BackgroundTransparency = 1
+hubText.Text = "❄  FrostRblx ScriptHub"
+hubText.TextColor3 = Color3.fromRGB(165, 242, 255)
+hubText.TextSize = 12
+hubText.Font = Enum.Font.GothamBold
+hubText.ZIndex = 8
+hubText.Parent = hubPill
+
+-- Title Row (FIGHT IN A TOWN + Tightly Positioned Verified Badge)
+local titleRow = Instance.new("Frame")
+titleRow.Name = "TitleRow"
+titleRow.Size = UDim2.new(1, -44, 0, 38)
+titleRow.Position = UDim2.fromOffset(22, 47)
+titleRow.BackgroundTransparency = 1
+titleRow.ZIndex = 7
+titleRow.Parent = card
+
+local titleTextValue = "FIGHT IN A TOWN"
+local titleFont = Enum.Font.GothamBlack
+local titleSize = 25
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Name = "GameTitle"
+titleLabel.Size = UDim2.new(1, -36, 1, 0)
+titleLabel.Position = UDim2.fromOffset(0, 0)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = titleTextValue
+titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+titleLabel.TextSize = titleSize
+titleLabel.Font = titleFont
+titleLabel.ZIndex = 8
+titleLabel.Parent = titleRow
+
+local titleGrad = Instance.new("UIGradient")
+titleGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+	ColorSequenceKeypoint.new(0.65, Color3.fromRGB(220, 248, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(110, 215, 255)),
+})
+titleGrad.Rotation = 90
+titleGrad.Parent = titleLabel
+
+-- Measure exact rendered width of the title so the badge sits right beside it
+local badgeSizePx = 22
+local badgeGapPx = 7
+local measuredWidth = 248
+
+local params = Instance.new("GetTextBoundsParams")
+params.Text = titleTextValue
+params.Font = Font.fromEnum(titleFont)
+params.Size = titleSize
+params.Width = 500
+
+local okBounds, bounds = pcall(function()
+	return TextService:GetTextBoundsAsync(params)
+end)
+if okBounds and bounds then
+	measuredWidth = bounds.X
+end
+
+local verifiedBadge = Instance.new("ImageLabel")
+verifiedBadge.Name = "VerifiedBadge"
+verifiedBadge.Size = UDim2.fromOffset(badgeSizePx, badgeSizePx)
+verifiedBadge.Position = UDim2.fromOffset(measuredWidth + badgeGapPx, math.floor((38 - badgeSizePx) / 2))
+verifiedBadge.BackgroundTransparency = 1
+verifiedBadge.Image = VERIFIED_BADGE_IMAGE
+verifiedBadge.ScaleType = Enum.ScaleType.Fit
+verifiedBadge.ZIndex = 8
+verifiedBadge.Parent = titleRow
+
+local badgeCorner = Instance.new("UICorner")
+badgeCorner.CornerRadius = UDim.new(0, 5)
+badgeCorner.Parent = verifiedBadge
+
+-- Glowing Frost Divider
+local divider = Instance.new("Frame")
+divider.Size = UDim2.new(1, -44, 0, 1)
+divider.Position = UDim2.fromOffset(22, 92)
+divider.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+divider.BorderSizePixel = 0
+divider.ZIndex = 7
+divider.Parent = card
+
+local divGrad = Instance.new("UIGradient")
+divGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(110, 232, 255)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(240, 253, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 55, 100)),
+})
+divGrad.Transparency = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 0.1),
+	NumberSequenceKeypoint.new(0.5, 0.05),
+	NumberSequenceKeypoint.new(1, 0.9),
+})
+divGrad.Parent = divider
+
+-- Clean Button Builder (Zero emojis inside buttons)
+local function createActionCard(cfg)
+	local btn = Instance.new("TextButton")
+	btn.Name = cfg.Name
+	btn.Size = UDim2.new(1, -44, 0, 76)
+	btn.Position = UDim2.fromOffset(22, cfg.YPos)
+	btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	btn.BorderSizePixel = 0
+	btn.Text = ""
+	btn.AutoButtonColor = false
+	btn.ClipsDescendants = true
+	btn.ZIndex = 7
+	btn.Parent = card
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 14)
+	corner.Parent = btn
+
+	local grad = Instance.new("UIGradient")
+	grad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, cfg.StartColor),
+		ColorSequenceKeypoint.new(1, cfg.EndColor),
+	})
+	grad.Rotation = 12
+	grad.Parent = btn
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 1.6
+	stroke.Color = cfg.Accent
+	stroke.Transparency = 0.35
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = btn
+
+	-- Left Accent Bar
+	local leftBar = Instance.new("Frame")
+	leftBar.Size = UDim2.new(0, 4, 0.64, 0)
+	leftBar.Position = UDim2.new(0, 0, 0.18, 0)
+	leftBar.BackgroundColor3 = cfg.Accent
+	leftBar.BorderSizePixel = 0
+	leftBar.Parent = btn
+
+	local leftCorner = Instance.new("UICorner")
+	leftCorner.CornerRadius = UDim.new(1, 0)
+	leftCorner.Parent = leftBar
+
+	-- Top Tag
+	local tagLabel = Instance.new("TextLabel")
+	tagLabel.Size = UDim2.new(1, -66, 0, 15)
+	tagLabel.Position = UDim2.fromOffset(18, 11)
+	tagLabel.BackgroundTransparency = 1
+	tagLabel.Text = cfg.Tag
+	tagLabel.TextColor3 = cfg.Accent
+	tagLabel.TextXAlignment = Enum.TextXAlignment.Left
+	tagLabel.TextSize = 10
+	tagLabel.Font = Enum.Font.GothamBold
+	tagLabel.Parent = btn
+
+	-- Button Title
+	local titleText = Instance.new("TextLabel")
+	titleText.Size = UDim2.new(1, -66, 0, 25)
+	titleText.Position = UDim2.fromOffset(18, 26)
+	titleText.BackgroundTransparency = 1
+	titleText.Text = cfg.Title
+	titleText.TextColor3 = Color3.fromRGB(252, 255, 255)
+	titleText.TextXAlignment = Enum.TextXAlignment.Left
+	titleText.TextSize = 18
+	titleText.Font = Enum.Font.GothamBold
+	titleText.Parent = btn
+
+	-- Button Subtitle
+	local subText = Instance.new("TextLabel")
+	subText.Size = UDim2.new(1, -66, 0, 16)
+	subText.Position = UDim2.fromOffset(18, 52)
+	subText.BackgroundTransparency = 1
+	subText.Text = cfg.Subtitle
+	subText.TextColor3 = Color3.fromRGB(185, 228, 250)
+	subText.TextXAlignment = Enum.TextXAlignment.Left
+	subText.TextSize = 11
+	subText.Font = Enum.Font.GothamMedium
+	subText.Parent = btn
+
+	-- Clean Arrow
+	local arrow = Instance.new("TextLabel")
+	arrow.Size = UDim2.fromOffset(28, 76)
+	arrow.Position = UDim2.new(1, -36, 0, 0)
+	arrow.BackgroundTransparency = 1
+	arrow.Text = ">"
+	arrow.TextColor3 = cfg.Accent
+	arrow.TextSize = 21
+	arrow.Font = Enum.Font.GothamBold
+	arrow.Parent = btn
+
+	-- Light Sweep
+	local sheen = Instance.new("Frame")
+	sheen.Size = UDim2.new(0.36, 0, 2, 0)
+	sheen.Position = UDim2.fromScale(-0.5, -0.5)
+	sheen.Rotation = 22
+	sheen.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	sheen.BackgroundTransparency = 0.86
+	sheen.BorderSizePixel = 0
+	sheen.Parent = btn
+
+	btn.MouseEnter:Connect(function()
+		TweenService:Create(stroke, TweenInfo.new(0.14), { Transparency = 0 }):Play()
+		TweenService:Create(leftBar, TweenInfo.new(0.14), {
+			Size = UDim2.new(0, 5, 0.84, 0),
+			Position = UDim2.new(0, 0, 0.08, 0),
+		}):Play()
+		TweenService:Create(arrow, TweenInfo.new(0.14), { Position = UDim2.new(1, -30, 0, 0) }):Play()
+		sheen.Position = UDim2.fromScale(-0.5, -0.5)
+		TweenService:Create(sheen, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = UDim2.fromScale(1.35, -0.5),
+		}):Play()
+	end)
+
+	btn.MouseLeave:Connect(function()
+		TweenService:Create(stroke, TweenInfo.new(0.14), { Transparency = 0.35 }):Play()
+		TweenService:Create(leftBar, TweenInfo.new(0.14), {
+			Size = UDim2.new(0, 4, 0.64, 0),
+			Position = UDim2.new(0, 0, 0.18, 0),
+		}):Play()
+		TweenService:Create(arrow, TweenInfo.new(0.14), { Position = UDim2.new(1, -36, 0, 0) }):Play()
+	end)
+
+	btn.MouseButton1Down:Connect(function()
+		TweenService:Create(btn, TweenInfo.new(0.07), {
+			Size = UDim2.new(1, -50, 0, 72),
+			Position = UDim2.fromOffset(25, cfg.YPos + 2),
+		}):Play()
+	end)
+
+	btn.MouseButton1Up:Connect(function()
+		TweenService:Create(btn, TweenInfo.new(0.11), {
+			Size = UDim2.new(1, -44, 0, 76),
+			Position = UDim2.fromOffset(22, cfg.YPos),
+		}):Play()
+	end)
+
+	return btn
+end
+
+local recommendedBtn = createActionCard({
+	Name = "RecommendedScriptButton",
+	YPos = 106,
+	Tag = "PRIMARY BUILD",
+	Title = "Recommended Script",
+	Subtitle = "Full stability and balanced performance",
+	StartColor = Color3.fromRGB(18, 94, 142),
+	EndColor = Color3.fromRGB(10, 48, 88),
+	Accent = Color3.fromRGB(95, 235, 255),
+})
+
+local betaTestBtn = createActionCard({
+	Name = "BetaTestScriptButton",
+	YPos = 194,
+	Tag = "PREVIEW BUILD",
+	Title = "Beta Test Script",
+	Subtitle = "Upcoming mechanics and active testing",
+	StartColor = Color3.fromRGB(36, 62, 145),
+	EndColor = Color3.fromRGB(18, 30, 86),
+	Accent = Color3.fromRGB(155, 192, 255),
+})
+
+-- Entrance Animation
+TweenService:Create(backdrop, TweenInfo.new(0.25), { BackgroundTransparency = 0.5 }):Play()
+TweenService:Create(uiScale, TweenInfo.new(0.34, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+	Scale = 1,
+}):Play()
+
+-- Continuous Frost Rim, Aura & Crystal Loop
+local renderConn = RunService.RenderStepped:Connect(function(dt)
+	if not screenGui.Parent then
+		return
+	end
+
+	rimGrad.Rotation = (rimGrad.Rotation + dt * 50) % 360
+	auraGrad.Rotation = (auraGrad.Rotation - dt * 32) % 360
+
+	local pulse = 0.85 + math.sin(os.clock() * 2.5) * 0.04
+	outerAura.BackgroundTransparency = pulse
+
+	for _, sData in ipairs(shards) do
+		local obj = sData.obj
+		local pos = obj.Position
+		local nextY = pos.Y.Scale - sData.rise * dt
+		local nextX = pos.X.Scale + sData.drift * dt
+
+		if nextY < -0.05 then
+			nextY = 1.05
+			nextX = math.random()
+		end
+
+		obj.Position = UDim2.fromScale(nextX, nextY)
+		obj.Rotation = (obj.Rotation + sData.spin * dt) % 360
+	end
+end)
+
+-- Frost Scanline Loop
+task.spawn(function()
+	while screenGui.Parent do
+		scanLine.Position = UDim2.fromScale(0, -0.05)
+		local sweep = TweenService:Create(
+			scanLine,
+			TweenInfo.new(1.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+			{ Position = UDim2.fromScale(0, 1.05) }
+		)
+		sweep:Play()
+		sweep.Completed:Wait()
+		task.wait(2.1)
+	end
+end)
+
+-- Launch & Destroy Handler
+local isLaunching = false
+
+local function launchLoadstring(url)
+	if isLaunching then
+		return
+	end
+	isLaunching = true
+
+	if renderConn then
+		renderConn:Disconnect()
+	end
+
+	TweenService:Create(backdrop, TweenInfo.new(0.15), { BackgroundTransparency = 1 }):Play()
+	local exitTween = TweenService:Create(
+		uiScale,
+		TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		{ Scale = 0.72 }
+	)
+	exitTween:Play()
+	exitTween.Completed:Wait()
+
+	screenGui:Destroy()
+
+	task.spawn(function()
+		local okFetch, sourceOrErr = pcall(function()
+			return game:HttpGet(url)
+		end)
+
+		if not okFetch or type(sourceOrErr) ~= "string" then
+			warn("[FrostRblx ScriptHub] Failed to fetch script: " .. tostring(sourceOrErr))
+			return
+		end
+
+		local compiledFn, compileErr = loadstring(sourceOrErr)
+		if not compiledFn then
+			warn("[FrostRblx ScriptHub] Compile error: " .. tostring(compileErr))
+			return
+		end
+
+		local okRun, runErr = pcall(compiledFn)
+		if not okRun then
+			warn("[FrostRblx ScriptHub] Runtime error: " .. tostring(runErr))
+		end
+	end)
+end
+
+recommendedBtn.Activated:Connect(function()
+	launchLoadstring(RECOMMENDED_URL)
+end)
+
+betaTestBtn.Activated:Connect(function()
+	launchLoadstring(BETA_TEST_URL)
+end)
