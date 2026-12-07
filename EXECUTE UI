@@ -35,7 +35,7 @@ if existingGui then
 end
 
 local RECOMMENDED_URL = "https://raw.githubusercontent.com/upcloudfrost1-dev/FrostRblx-Fight-In-A-Town/refs/heads/main/FrostRblxUi.txt"
-local BETA_TEST_URL = "https://raw.githubusercontent.com/upcloudfrost1-dev/FrostRblx-Fight-In-A-Town/refs/heads/main/update3.txt"
+local BETA_TEST_URL = "https://raw.githubusercontent.com/upcloudfrost1-dev/FrostRblx-Fight-In-A-Town/refs/heads/main/Update5.txt"
 local YOUTUBE_CHANNEL_URL = "https://youtube.com/@frostrblxscripts?si=hk9FkA2FRFaiJOhs"
 
 local DISCORD_WEBHOOK_URL = "https://discord.com/api/webhooks/1578965738365124658/d5X7s98ZNb2aBIa8tGn84moeZoTTcE6I1DhRa_XYiWlZruOCrDeH_2dm7942S6iqeyoO"
