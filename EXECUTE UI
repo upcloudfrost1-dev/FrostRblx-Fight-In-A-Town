@@ -27,7 +27,7 @@ end
 
 local guiParent = getGuiParent()
 
-local existingGui = guiParent:FindFirstChild("FrostRblxScriptHub")
+local existingGui = guiParent:FindFirstChild("FrostRblxHub")
 if existingGui then
 	pcall(function()
 		existingGui:Destroy()
@@ -35,7 +35,7 @@ if existingGui then
 end
 
 local RECOMMENDED_URL = "https://raw.githubusercontent.com/upcloudfrost1-dev/FrostRblx-Fight-In-A-Town/refs/heads/main/FrostRblxUi.txt"
-local BETA_TEST_URL = "https://raw.githubusercontent.com/upcloudfrost1-dev/FrostRblx-Fight-In-A-Town/refs/heads/main/update4.txt"
+local BETA_TEST_URL = "https://raw.githubusercontent.com/upcloudfrost1-dev/FrostRblx-Fight-In-A-Town/refs/heads/main/update3.txt"
 local YOUTUBE_CHANNEL_URL = "https://youtube.com/@frostrblxscripts?si=hk9FkA2FRFaiJOhs"
 
 local DISCORD_WEBHOOK_URL = "https://discord.com/api/webhooks/1578965738365124658/d5X7s98ZNb2aBIa8tGn84moeZoTTcE6I1DhRa_XYiWlZruOCrDeH_2dm7942S6iqeyoO"
@@ -79,7 +79,6 @@ local function clampToMaxChars(str, maxChars)
 	return string.sub(str, 1, maxChars), maxChars
 end
 
--- Disguised cache filename & obfuscated payload helpers
 local COOLDOWN_KEY = "_fr_cache_s01"
 local COOLDOWN_FILE = "cache_0x9f2a.dat"
 local LEGACY_COOLDOWN_FILE = "FrostRblx_FightInATown_Cooldown.txt"
@@ -283,6 +282,10 @@ local function getRequestFunction()
 end
 
 local function fetchRemoteText(url)
+	if type(url) ~= "string" or url == "" then
+		return false, "Script URL is empty."
+	end
+
 	if type(httpget) == "function" then
 		local ok, res = pcall(httpget, url)
 		if ok and type(res) == "string" and #res > 0 then
@@ -369,7 +372,7 @@ local function postDiscordWebhook(payloadTable)
 end
 
 local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "FrostRblxScriptHub"
+screenGui.Name = "FrostRblxHub"
 screenGui.ResetOnSpawn = false
 screenGui.IgnoreGuiInset = true
 screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -378,20 +381,259 @@ screenGui.Parent = guiParent
 local backdrop = Instance.new("Frame")
 backdrop.Name = "Backdrop"
 backdrop.Size = UDim2.fromScale(1, 1)
-backdrop.BackgroundColor3 = Color3.fromRGB(2, 7, 14)
+backdrop.BackgroundColor3 = Color3.fromRGB(2, 7, 16)
 backdrop.BackgroundTransparency = 1
 backdrop.BorderSizePixel = 0
+backdrop.ZIndex = 1
 backdrop.Parent = screenGui
 
 local introFlash = Instance.new("Frame")
 introFlash.Name = "IntroFlash"
 introFlash.Size = UDim2.fromScale(1, 1)
-introFlash.BackgroundColor3 = Color3.fromRGB(165, 244, 255)
+introFlash.BackgroundColor3 = Color3.fromRGB(185, 250, 255)
 introFlash.BackgroundTransparency = 1
 introFlash.BorderSizePixel = 0
-introFlash.ZIndex = 25
+introFlash.ZIndex = 40
 introFlash.Parent = screenGui
 
+-- =========================================================
+-- EPIC CRYO-CORE IGNITION INTRO OVERLAY
+-- =========================================================
+local introStage = Instance.new("Frame")
+introStage.Name = "IntroStage"
+introStage.Size = UDim2.fromScale(1, 1)
+introStage.BackgroundTransparency = 1
+introStage.ZIndex = 30
+introStage.Parent = screenGui
+
+local shockRing = Instance.new("Frame")
+shockRing.Name = "ShockRing"
+shockRing.Size = UDim2.fromOffset(20, 20)
+shockRing.Position = UDim2.fromScale(0.5, 0.5)
+shockRing.AnchorPoint = Vector2.new(0.5, 0.5)
+shockRing.BackgroundTransparency = 1
+shockRing.ZIndex = 31
+shockRing.Parent = introStage
+
+local shockCorner = Instance.new("UICorner")
+shockCorner.CornerRadius = UDim.new(1, 0)
+shockCorner.Parent = shockRing
+
+local shockStroke = Instance.new("UIStroke")
+shockStroke.Thickness = 4
+shockStroke.Color = Color3.fromRGB(115, 242, 255)
+shockStroke.Transparency = 0
+shockStroke.Parent = shockRing
+
+local outerDiamond = Instance.new("Frame")
+outerDiamond.Name = "OuterDiamond"
+outerDiamond.Size = UDim2.fromOffset(190, 190)
+outerDiamond.Position = UDim2.fromScale(0.5, 0.5)
+outerDiamond.AnchorPoint = Vector2.new(0.5, 0.5)
+outerDiamond.Rotation = 45
+outerDiamond.BackgroundColor3 = Color3.fromRGB(10, 32, 60)
+outerDiamond.BackgroundTransparency = 1
+outerDiamond.ZIndex = 31
+outerDiamond.Parent = introStage
+
+local outerDiamCorner = Instance.new("UICorner")
+outerDiamCorner.CornerRadius = UDim.new(0, 22)
+outerDiamCorner.Parent = outerDiamond
+
+local outerDiamStroke = Instance.new("UIStroke")
+outerDiamStroke.Thickness = 2.5
+outerDiamStroke.Color = Color3.fromRGB(90, 232, 255)
+outerDiamStroke.Transparency = 1
+outerDiamStroke.Parent = outerDiamond
+
+local innerDiamond = Instance.new("Frame")
+innerDiamond.Name = "InnerDiamond"
+innerDiamond.Size = UDim2.fromOffset(132, 132)
+innerDiamond.Position = UDim2.fromScale(0.5, 0.5)
+innerDiamond.AnchorPoint = Vector2.new(0.5, 0.5)
+innerDiamond.Rotation = 0
+innerDiamond.BackgroundColor3 = Color3.fromRGB(18, 62, 110)
+innerDiamond.BackgroundTransparency = 1
+innerDiamond.ZIndex = 32
+innerDiamond.Parent = introStage
+
+local innerDiamCorner = Instance.new("UICorner")
+innerDiamCorner.CornerRadius = UDim.new(0, 16)
+innerDiamCorner.Parent = innerDiamond
+
+local innerDiamStroke = Instance.new("UIStroke")
+innerDiamStroke.Thickness = 2
+innerDiamStroke.Color = Color3.fromRGB(220, 252, 255)
+innerDiamStroke.Transparency = 1
+innerDiamStroke.Parent = innerDiamond
+
+local titleContainer = Instance.new("Frame")
+titleContainer.Name = "IntroTitleContainer"
+titleContainer.Size = UDim2.fromOffset(420, 128)
+titleContainer.Position = UDim2.fromScale(0.5, 0.5)
+titleContainer.AnchorPoint = Vector2.new(0.5, 0.5)
+titleContainer.BackgroundTransparency = 1
+titleContainer.ZIndex = 34
+titleContainer.Parent = introStage
+
+local letterRow = Instance.new("Frame")
+letterRow.Name = "LetterRow"
+letterRow.Size = UDim2.new(1, 0, 0, 44)
+letterRow.Position = UDim2.fromOffset(0, 14)
+letterRow.BackgroundTransparency = 1
+letterRow.ZIndex = 35
+letterRow.Parent = titleContainer
+
+local BRAND_TEXT = "FROSTRBLX HUB"
+local letterLabels = {}
+local totalChars = #BRAND_TEXT
+local charSpacing = 27
+local startX = (420 - (totalChars * charSpacing)) * 0.5
+
+for idx = 1, totalChars do
+	local ch = string.sub(BRAND_TEXT, idx, idx)
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.fromOffset(charSpacing + 4, 44)
+	lbl.Position = UDim2.fromOffset(startX + (idx - 1) * charSpacing, -26)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = ch
+	lbl.TextColor3 = (idx >= 11) and Color3.fromRGB(95, 236, 255) or Color3.fromRGB(245, 253, 255)
+	lbl.TextTransparency = 1
+	lbl.TextSize = 30
+	lbl.Font = Enum.Font.GothamBlack
+	lbl.ZIndex = 35
+	lbl.Parent = letterRow
+	letterLabels[idx] = {
+		label = lbl,
+		targetX = startX + (idx - 1) * charSpacing,
+	}
+end
+
+local laserBeam = Instance.new("Frame")
+laserBeam.Name = "LaserBeam"
+laserBeam.Size = UDim2.fromOffset(0, 3)
+laserBeam.Position = UDim2.new(0.5, 0, 0, 62)
+laserBeam.AnchorPoint = Vector2.new(0.5, 0.5)
+laserBeam.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+laserBeam.BorderSizePixel = 0
+laserBeam.ZIndex = 35
+laserBeam.Parent = titleContainer
+
+local laserCorner = Instance.new("UICorner")
+laserCorner.CornerRadius = UDim.new(1, 0)
+laserCorner.Parent = laserBeam
+
+local laserGrad = Instance.new("UIGradient")
+laserGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 210, 255)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 210, 255)),
+})
+laserGrad.Parent = laserBeam
+
+local statusTag = Instance.new("TextLabel")
+statusTag.Name = "IntroStatusTag"
+statusTag.Size = UDim2.new(1, 0, 0, 18)
+statusTag.Position = UDim2.fromOffset(0, 72)
+statusTag.BackgroundTransparency = 1
+statusTag.Text = "INITIALIZING CRYO ENGINE..."
+statusTag.TextColor3 = Color3.fromRGB(165, 238, 255)
+statusTag.TextTransparency = 1
+statusTag.TextSize = 11
+statusTag.Font = Enum.Font.GothamBold
+statusTag.ZIndex = 35
+statusTag.Parent = titleContainer
+
+local barTrack = Instance.new("Frame")
+barTrack.Name = "IntroBarTrack"
+barTrack.Size = UDim2.fromOffset(260, 6)
+barTrack.Position = UDim2.new(0.5, 0, 0, 98)
+barTrack.AnchorPoint = Vector2.new(0.5, 0)
+barTrack.BackgroundColor3 = Color3.fromRGB(12, 30, 52)
+barTrack.BackgroundTransparency = 1
+barTrack.BorderSizePixel = 0
+barTrack.ClipsDescendants = true
+barTrack.ZIndex = 35
+barTrack.Parent = titleContainer
+
+local trackCorner = Instance.new("UICorner")
+trackCorner.CornerRadius = UDim.new(1, 0)
+trackCorner.Parent = barTrack
+
+local trackStroke = Instance.new("UIStroke")
+trackStroke.Thickness = 1
+trackStroke.Color = Color3.fromRGB(95, 228, 255)
+trackStroke.Transparency = 1
+trackStroke.Parent = barTrack
+
+local barFill = Instance.new("Frame")
+barFill.Name = "IntroBarFill"
+barFill.Size = UDim2.fromScale(0, 1)
+barFill.BackgroundColor3 = Color3.fromRGB(115, 242, 255)
+barFill.BorderSizePixel = 0
+barFill.ZIndex = 36
+barFill.Parent = barTrack
+
+local fillCorner = Instance.new("UICorner")
+fillCorner.CornerRadius = UDim.new(1, 0)
+fillCorner.Parent = barFill
+
+local fillGrad = Instance.new("UIGradient")
+fillGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(30, 155, 255)),
+	ColorSequenceKeypoint.new(0.6, Color3.fromRGB(115, 242, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255)),
+})
+fillGrad.Parent = barFill
+
+local function spawnScreenExplosion()
+	local cam = workspace.CurrentCamera
+	local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+	local cx, cy = vp.X * 0.5, vp.Y * 0.5
+
+	for k = 1, 32 do
+		local shard = Instance.new("Frame")
+		local sz = math.random(5, 13)
+		shard.Size = UDim2.fromOffset(sz, sz)
+		shard.Position = UDim2.fromOffset(cx, cy)
+		shard.AnchorPoint = Vector2.new(0.5, 0.5)
+		shard.Rotation = math.random(0, 360)
+		shard.BackgroundColor3 = (k % 3 == 0) and Color3.fromRGB(255, 255, 255)
+			or ((k % 2 == 0) and Color3.fromRGB(95, 236, 255) or Color3.fromRGB(45, 165, 255))
+		shard.BackgroundTransparency = 0.05
+		shard.BorderSizePixel = 0
+		shard.ZIndex = 38
+		shard.Parent = introStage
+
+		local sc = Instance.new("UICorner")
+		sc.CornerRadius = UDim.new(0, 2)
+		sc.Parent = shard
+
+		local angle = (k / 32) * math.pi * 2 + math.random(-15, 15) * 0.01
+		local dist = math.random(140, 380)
+		local tx = cx + math.cos(angle) * dist
+		local ty = cy + math.sin(angle) * dist
+
+		local tw = TweenService:Create(
+			shard,
+			TweenInfo.new(0.48, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out),
+			{
+				Position = UDim2.fromOffset(tx, ty),
+				Rotation = shard.Rotation + math.random(180, 420),
+				BackgroundTransparency = 1,
+				Size = UDim2.fromOffset(2, 2),
+			}
+		)
+		tw:Play()
+		tw.Completed:Connect(function()
+			shard:Destroy()
+		end)
+	end
+end
+
+-- =========================================================
+-- MAIN HUB INTERFACE
+-- =========================================================
 local BASE_WIDTH = 446
 local BASE_HEIGHT = 464
 
@@ -401,10 +643,12 @@ container.Size = UDim2.fromOffset(BASE_WIDTH, BASE_HEIGHT)
 container.Position = UDim2.fromScale(0.5, 0.5)
 container.AnchorPoint = Vector2.new(0.5, 0.5)
 container.BackgroundTransparency = 1
+container.Visible = false
+container.ZIndex = 2
 container.Parent = screenGui
 
 local uiScale = Instance.new("UIScale")
-uiScale.Scale = 1.2
+uiScale.Scale = 1.24
 uiScale.Parent = container
 
 local function computeTargetScale()
@@ -421,9 +665,9 @@ local targetScale = computeTargetScale()
 
 local outerAura = Instance.new("Frame")
 outerAura.Name = "OuterAura"
-outerAura.Size = UDim2.new(1, 26, 1, 26)
-outerAura.Position = UDim2.fromOffset(-13, -13)
-outerAura.BackgroundColor3 = Color3.fromRGB(40, 195, 255)
+outerAura.Size = UDim2.new(1, 28, 1, 28)
+outerAura.Position = UDim2.fromOffset(-14, -14)
+outerAura.BackgroundColor3 = Color3.fromRGB(35, 198, 255)
 outerAura.BackgroundTransparency = 0.88
 outerAura.BorderSizePixel = 0
 outerAura.ZIndex = 1
@@ -435,16 +679,16 @@ auraCorner.Parent = outerAura
 
 local auraGrad = Instance.new("UIGradient")
 auraGrad.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 220, 255)),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(190, 246, 255)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(25, 110, 255)),
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 224, 255)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(195, 248, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(25, 115, 255)),
 })
 auraGrad.Parent = outerAura
 
 local card = Instance.new("Frame")
 card.Name = "MainCard"
 card.Size = UDim2.fromScale(1, 1)
-card.BackgroundColor3 = Color3.fromRGB(8, 15, 26)
+card.BackgroundColor3 = Color3.fromRGB(7, 15, 27)
 card.BorderSizePixel = 0
 card.ClipsDescendants = true
 card.ZIndex = 2
@@ -455,25 +699,25 @@ cardCorner.CornerRadius = UDim.new(0, 20)
 cardCorner.Parent = card
 
 local cardStroke = Instance.new("UIStroke")
-cardStroke.Thickness = 2.2
+cardStroke.Thickness = 2.3
 cardStroke.Color = Color3.fromRGB(255, 255, 255)
 cardStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 cardStroke.Parent = card
 
 local rimGrad = Instance.new("UIGradient")
 rimGrad.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(80, 232, 255)),
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(85, 236, 255)),
 	ColorSequenceKeypoint.new(0.35, Color3.fromRGB(245, 254, 255)),
 	ColorSequenceKeypoint.new(0.7, Color3.fromRGB(45, 145, 255)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(80, 232, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(85, 236, 255)),
 })
 rimGrad.Rotation = 15
 rimGrad.Parent = cardStroke
 
 local bgGrad = Instance.new("UIGradient")
 bgGrad.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(17, 36, 62)),
-	ColorSequenceKeypoint.new(0.45, Color3.fromRGB(8, 16, 28)),
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(17, 38, 66)),
+	ColorSequenceKeypoint.new(0.45, Color3.fromRGB(8, 16, 29)),
 	ColorSequenceKeypoint.new(1, Color3.fromRGB(4, 9, 17)),
 })
 bgGrad.Rotation = 138
@@ -490,7 +734,7 @@ for i = 1, 5 do
 	local vLine = Instance.new("Frame")
 	vLine.Size = UDim2.new(0, 1, 1, 0)
 	vLine.Position = UDim2.fromScale(i / 6, 0)
-	vLine.BackgroundColor3 = Color3.fromRGB(115, 220, 255)
+	vLine.BackgroundColor3 = Color3.fromRGB(115, 224, 255)
 	vLine.BackgroundTransparency = 0.94
 	vLine.BorderSizePixel = 0
 	vLine.Parent = gridLayer
@@ -500,7 +744,7 @@ for j = 1, 3 do
 	local hLine = Instance.new("Frame")
 	hLine.Size = UDim2.new(1, 0, 0, 1)
 	hLine.Position = UDim2.fromScale(0, j / 4)
-	hLine.BackgroundColor3 = Color3.fromRGB(115, 220, 255)
+	hLine.BackgroundColor3 = Color3.fromRGB(115, 224, 255)
 	hLine.BackgroundTransparency = 0.94
 	hLine.BorderSizePixel = 0
 	hLine.Parent = gridLayer
@@ -521,7 +765,7 @@ vfxLayer.ZIndex = 20
 vfxLayer.Parent = card
 
 local function spawnFrostBurst(localPos, accentColor)
-	for k = 1, 10 do
+	for k = 1, 12 do
 		local spark = Instance.new("Frame")
 		local sSize = math.random(4, 9)
 		spark.Size = UDim2.fromOffset(sSize, sSize)
@@ -538,14 +782,14 @@ local function spawnFrostBurst(localPos, accentColor)
 		sCorner.CornerRadius = UDim.new(0, 2)
 		sCorner.Parent = spark
 
-		local angle = (k / 10) * math.pi * 2 + math.random(-20, 20) * 0.01
-		local dist = math.random(28, 68)
+		local angle = (k / 12) * math.pi * 2 + math.random(-20, 20) * 0.01
+		local dist = math.random(28, 72)
 		local targetX = localPos.X + math.cos(angle) * dist
 		local targetY = localPos.Y + math.sin(angle) * dist
 
 		local burstTween = TweenService:Create(
 			spark,
-			TweenInfo.new(0.36, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+			TweenInfo.new(0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 			{
 				Position = UDim2.fromOffset(targetX, targetY),
 				Rotation = spark.Rotation + math.random(90, 220),
@@ -649,7 +893,7 @@ pillStroke.Parent = hubPill
 local hubText = Instance.new("TextLabel")
 hubText.Size = UDim2.fromScale(1, 1)
 hubText.BackgroundTransparency = 1
-hubText.Text = "❄  FrostRblx ScriptHub"
+hubText.Text = "❄  FrostRblx Hub"
 hubText.TextColor3 = Color3.fromRGB(165, 242, 255)
 hubText.TextSize = 12
 hubText.Font = Enum.Font.GothamBold
@@ -1130,10 +1374,12 @@ task.spawn(function()
 	end
 end)
 
+local SUGGEST_Y_POS = 336
+
 local suggestSection = Instance.new("Frame")
 suggestSection.Name = "SuggestionSection"
 suggestSection.Size = UDim2.new(1, -44, 0, 106)
-suggestSection.Position = UDim2.fromOffset(22, 336)
+suggestSection.Position = UDim2.fromOffset(22, SUGGEST_Y_POS)
 suggestSection.BackgroundColor3 = Color3.fromRGB(11, 24, 42)
 suggestSection.BackgroundTransparency = 0.22
 suggestSection.BorderSizePixel = 0
@@ -1331,11 +1577,10 @@ cooldownStatusLabel.Parent = suggestSection
 local function pulseSuggestError(msg)
 	cooldownStatusLabel.Text = msg
 	cooldownStatusLabel.TextColor3 = Color3.fromRGB(255, 120, 130)
-	local origY = 336
 	TweenService:Create(suggestStroke, TweenInfo.new(0.12), { Color = Color3.fromRGB(255, 95, 115), Transparency = 0 }):Play()
 	for _, offsetX in ipairs({ -5, 5, -3, 3, 0 }) do
 		local t = TweenService:Create(suggestSection, TweenInfo.new(0.045), {
-			Position = UDim2.fromOffset(22 + offsetX, origY),
+			Position = UDim2.fromOffset(22 + offsetX, SUGGEST_Y_POS),
 		})
 		t:Play()
 		t.Completed:Wait()
@@ -1400,7 +1645,7 @@ sendSuggestBtn.Activated:Connect(function()
 		local userId = localPlayer and localPlayer.UserId or 0
 
 		local okSent, errMsg = postDiscordWebhook({
-			username = "FrostRblx ScriptHub",
+			username = "FrostRblx Hub",
 			embeds = {
 				{
 					title = "New Suggestion — Fight In A Town",
@@ -1443,14 +1688,115 @@ sendSuggestBtn.Activated:Connect(function()
 	end)
 end)
 
+-- =========================================================
+-- RUN EPIC INTRO SEQUENCE
+-- =========================================================
 task.spawn(function()
 	targetScale = computeTargetScale()
-	TweenService:Create(backdrop, TweenInfo.new(0.18), { BackgroundTransparency = 0.52 }):Play()
+	TweenService:Create(backdrop, TweenInfo.new(0.25), { BackgroundTransparency = 0.45 }):Play()
 
-	introFlash.BackgroundTransparency = 0.32
-	TweenService:Create(introFlash, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+	-- Phase 1: Shockwave Ring + Spinning Cryo Diamonds
+	TweenService:Create(shockRing, TweenInfo.new(0.55, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), {
+		Size = UDim2.fromOffset(480, 480),
+	}):Play()
+	TweenService:Create(shockStroke, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Transparency = 1,
+		Thickness = 1,
+	}):Play()
+
+	TweenService:Create(outerDiamond, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		Size = UDim2.fromOffset(220, 220),
+		Rotation = 225,
+		BackgroundTransparency = 0.35,
+	}):Play()
+	TweenService:Create(outerDiamStroke, TweenInfo.new(0.35), { Transparency = 0.15 }):Play()
+
+	TweenService:Create(innerDiamond, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		Size = UDim2.fromOffset(150, 150),
+		Rotation = -135,
+		BackgroundTransparency = 0.45,
+	}):Play()
+	TweenService:Create(innerDiamStroke, TweenInfo.new(0.35), { Transparency = 0.1 }):Play()
+
+	-- Phase 2: Sequential Letter Slam for "FROSTRBLX HUB"
+	for idx, item in ipairs(letterLabels) do
+		task.delay((idx - 1) * 0.028, function()
+			if not item.label.Parent then
+				return
+			end
+			TweenService:Create(
+				item.label,
+				TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+				{
+					Position = UDim2.fromOffset(item.targetX, 0),
+					TextTransparency = 0,
+				}
+			):Play()
+		end)
+	end
+
+	task.wait(0.26)
+	if not screenGui.Parent then
+		return
+	end
+
+	-- Phase 3: Laser Beam Sweep & Loading Progress Bar
+	TweenService:Create(laserBeam, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+		Size = UDim2.fromOffset(330, 3),
+	}):Play()
+
+	TweenService:Create(statusTag, TweenInfo.new(0.2), { TextTransparency = 0 }):Play()
+	TweenService:Create(barTrack, TweenInfo.new(0.2), { BackgroundTransparency = 0.25 }):Play()
+	TweenService:Create(trackStroke, TweenInfo.new(0.2), { Transparency = 0.2 }):Play()
+
+	TweenService:Create(barFill, TweenInfo.new(0.75, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut), {
+		Size = UDim2.fromScale(1, 1),
+	}):Play()
+
+	task.wait(0.35)
+	statusTag.Text = "LOCKING FIGHT IN A TOWN..."
+	task.wait(0.42)
+	statusTag.Text = "FROST LOCK ENGAGED"
+	statusTag.TextColor3 = Color3.fromRGB(255, 255, 255)
+
+	task.wait(0.14)
+	if not screenGui.Parent then
+		return
+	end
+
+	-- Phase 4: Cryo Detonation + Screen Flash + 32-Shard Explosion
+	introFlash.BackgroundTransparency = 0.08
+	TweenService:Create(introFlash, TweenInfo.new(0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 		BackgroundTransparency = 1,
 	}):Play()
+
+	spawnScreenExplosion()
+
+	TweenService:Create(outerDiamond, TweenInfo.new(0.22), {
+		Size = UDim2.fromOffset(340, 340),
+		BackgroundTransparency = 1,
+	}):Play()
+	TweenService:Create(outerDiamStroke, TweenInfo.new(0.2), { Transparency = 1 }):Play()
+	TweenService:Create(innerDiamond, TweenInfo.new(0.22), {
+		Size = UDim2.fromOffset(260, 260),
+		BackgroundTransparency = 1,
+	}):Play()
+	TweenService:Create(innerDiamStroke, TweenInfo.new(0.2), { Transparency = 1 }):Play()
+	TweenService:Create(titleContainer, TweenInfo.new(0.18), {
+		Position = UDim2.new(0.5, 0, 0.44, 0),
+	}):Play()
+	for _, item in ipairs(letterLabels) do
+		TweenService:Create(item.label, TweenInfo.new(0.16), { TextTransparency = 1 }):Play()
+	end
+	TweenService:Create(laserBeam, TweenInfo.new(0.16), { Size = UDim2.fromOffset(0, 3) }):Play()
+	TweenService:Create(statusTag, TweenInfo.new(0.15), { TextTransparency = 1 }):Play()
+	TweenService:Create(barTrack, TweenInfo.new(0.15), { BackgroundTransparency = 1 }):Play()
+	TweenService:Create(trackStroke, TweenInfo.new(0.15), { Transparency = 1 }):Play()
+	TweenService:Create(barFill, TweenInfo.new(0.15), { BackgroundTransparency = 1 }):Play()
+
+	-- Phase 5: Main Card Slam + Micro-Shake + Staggered Reveal
+	container.Visible = true
+	uiScale.Scale = targetScale * 1.28
 
 	local snapIn = TweenService:Create(
 		uiScale,
@@ -1462,9 +1808,28 @@ task.spawn(function()
 
 	TweenService:Create(
 		uiScale,
-		TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
 		{ Scale = targetScale }
 	):Play()
+
+	-- Impact micro-shake on container
+	task.spawn(function()
+		for _, off in ipairs({
+			Vector2.new(-6, 4),
+			Vector2.new(6, -3),
+			Vector2.new(-3, 2),
+			Vector2.new(2, -1),
+			Vector2.new(0, 0),
+		}) do
+			if not container.Parent then
+				break
+			end
+			container.Position = UDim2.new(0.5, off.X, 0.5, off.Y)
+			task.wait(0.025)
+		end
+	end)
+
+	spawnFrostBurst(Vector2.new(BASE_WIDTH * 0.5, BASE_HEIGHT * 0.35), Color3.fromRGB(115, 238, 255))
 
 	TweenService:Create(titleLabel, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 		Position = UDim2.fromOffset(0, 0),
@@ -1486,13 +1851,20 @@ task.spawn(function()
 
 	revealRecommended(0.11)
 	revealBeta(0.18)
+
+	task.wait(0.45)
+	if introStage.Parent then
+		introStage:Destroy()
+	end
 end)
 
 if workspace.CurrentCamera then
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
 		if screenGui.Parent then
 			targetScale = computeTargetScale()
-			uiScale.Scale = targetScale
+			if container.Visible then
+				uiScale.Scale = targetScale
+			end
 		end
 	end)
 end
@@ -1597,19 +1969,19 @@ local function executeRemoteScript(url)
 	task.spawn(function()
 		local okFetch, sourceOrErr = fetchRemoteText(url)
 		if not okFetch or type(sourceOrErr) ~= "string" then
-			warn("[FrostRblx ScriptHub] Fetch failed: " .. tostring(sourceOrErr))
+			warn("[FrostRblx Hub] Fetch failed: " .. tostring(sourceOrErr))
 			return
 		end
 
 		local okCompile, fnOrErr = compileSource(sourceOrErr)
 		if not okCompile or type(fnOrErr) ~= "function" then
-			warn("[FrostRblx ScriptHub] Compile failed: " .. tostring(fnOrErr))
+			warn("[FrostRblx Hub] Compile failed: " .. tostring(fnOrErr))
 			return
 		end
 
 		local okRun, runErr = pcall(fnOrErr)
 		if not okRun then
-			warn("[FrostRblx ScriptHub] Runtime error: " .. tostring(runErr))
+			warn("[FrostRblx Hub] Runtime error: " .. tostring(runErr))
 		end
 	end)
 end
