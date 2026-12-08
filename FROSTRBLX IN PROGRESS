@@ -14,7 +14,7 @@ local UPDATE_IN_PROGRESS = true
 local UPDATE_LOCK_MESSAGE = "Please Wait For The Update"
 
 local LOCK_POPUP_LINES = {
-	"HOLD UP — This build is NOT FINISHED yet! Devs are still wiring up the new mechanics.",
+	"HOLD UP — This build is NOT FINISHED yet! FrostRblx are still wiring up the new mechanics.",
 	"MAINTENANCE MODE — Currently on maintenance so nothing breaks mid-fight. Check back soon!",
 	"STILL COOKING — Patch is mid-update right now. Tap Old Script above if you want to run right away.",
 	"LOCKED FOR PATCHING — New Fight In A Town build is being tuned and tested before release.",
