@@ -12,8 +12,26 @@ local UserInputService = game:GetService("UserInputService")
 -- =========================================================
 local UPDATE_IN_PROGRESS = true
 local UPDATE_LOCK_MESSAGE = "Please Wait For The Update"
+local RECOMMENDED_SIDE_TAG = "Coming Soon FrostRblx V2"
 
-local PATCH_NOTES_BODY = "Sorry for the locked scripts—because the game updated, running unpatched builds could get you banned if I can't patch them right away. However, I patched parts of the Old Script so it stays safer and more undetected for you. That's all for now!\n\n-FrostRblx (Sub)"
+local PATCH_NOTES_BODY = table.concat({
+	"Sorry for the locked scripts—because the game updated, running unpatched builds could get you banned if I can't patch them right away. However, I patched parts of the Old Script so it stays safer and more undetected for you.",
+	"",
+	"<Next Update>",
+	"- New UI FrostRblx V2",
+	"- Remaked Auto Weave Mechanics",
+	"- Remaked Anti Team/Gang Mechanics",
+	"- Adding Auto Farm Vault Or Manually",
+	"- New Features ( infinite slide )",
+	"- Remaked The Whole Settings",
+	"- Clean Ui",
+	"- Teammates / GangMember (ignores punches , weaves , lock on to them) you can switch off and on if you'd like to",
+	"- Remaked Auto pick up loot",
+	"- and much more features for free",
+	"- And The New FrostRblx V2 Is Still keyless so don't worry ❤.",
+	"",
+	"- FrostRblx (Subscribe) CoolDud😎",
+}, "\n")
 
 local LOCK_POPUP_LINES = {
 	"HOLD UP — This build is NOT FINISHED yet! We're still wiring up and testing new features.",
@@ -24,68 +42,20 @@ local LOCK_POPUP_LINES = {
 
 local localPlayer = Players.LocalPlayer
 
-local function getRootEnv()
-	if type(getgenv) == "function" then
-		local ok, env = pcall(getgenv)
-		if ok and type(env) == "table" then
-			return env
-		end
-	end
-	return shared
-end
-
 local function getGuiParent()
-	if type(gethui) == "function" then
-		local okHui, hui = pcall(gethui)
-		if okHui and hui then
-			return hui
-		end
-	end
-
-	local env = getRootEnv()
-	if type(env) == "table" and type(env.gethui) == "function" then
-		local okEnvHui, envHui = pcall(env.gethui)
-		if okEnvHui and envHui then
-			return envHui
-		end
-	end
-
 	if localPlayer then
 		local pg = localPlayer:FindFirstChildOfClass("PlayerGui")
 		if pg then
 			return pg
 		end
 	end
-
 	local okCore, resCore = pcall(function()
 		return CoreGui
 	end)
 	if okCore and resCore then
 		return resCore
 	end
-
 	return localPlayer and localPlayer:WaitForChild("PlayerGui", 5) or workspace
-end
-
-local function protectScreenGui(gui)
-	if not gui then
-		return
-	end
-	if type(protectgui) == "function" then
-		pcall(protectgui, gui)
-	end
-	if type(syn) == "table" and type(syn.protect_gui) == "function" then
-		pcall(syn.protect_gui, gui)
-	end
-	local env = getRootEnv()
-	if type(env) == "table" then
-		if type(env.protectgui) == "function" then
-			pcall(env.protectgui, gui)
-		end
-		if type(env.syn) == "table" and type(env.syn.protect_gui) == "function" then
-			pcall(env.syn.protect_gui, gui)
-		end
-	end
 end
 
 local guiParent = getGuiParent()
@@ -226,6 +196,16 @@ local function decodeCooldownBlob(blob)
 		return nil
 	end
 	return tonumber(tsPart)
+end
+
+local function getRootEnv()
+	if type(getgenv) == "function" then
+		local ok, env = pcall(getgenv)
+		if ok and type(env) == "table" then
+			return env
+		end
+	end
+	return shared
 end
 
 local function loadLastSuggestionTime()
@@ -439,7 +419,6 @@ screenGui.Name = "FrostRblxHub"
 screenGui.ResetOnSpawn = false
 screenGui.IgnoreGuiInset = true
 screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-protectScreenGui(screenGui)
 screenGui.Parent = guiParent
 
 local isActive = true
@@ -881,7 +860,7 @@ pillStroke.Parent = hubPill
 local hubText = Instance.new("TextLabel")
 hubText.Size = UDim2.fromScale(1, 1)
 hubText.BackgroundTransparency = 1
-hubText.Text = "❄  FrostRblx Hub"
+hubText.Text = "❄ FrostRblx Hub"
 hubText.TextColor3 = Color3.fromRGB(175, 245, 255)
 hubText.TextSize = 12
 hubText.Font = Enum.Font.GothamBold
@@ -1005,17 +984,17 @@ local badgeSizePx = 20
 local badgeGapPx = 6
 local measuredWidth = 192
 
-pcall(function()
-	local params = Instance.new("GetTextBoundsParams")
-	params.Text = titleTextValue
-	params.Font = Font.fromEnum(titleFont)
-	params.Size = titleSize
-	params.Width = 400
-	local bounds = TextService:GetTextBoundsAsync(params)
-	if bounds and bounds.X then
-		measuredWidth = bounds.X
-	end
+local params = Instance.new("GetTextBoundsParams")
+params.Text = titleTextValue
+params.Font = Font.fromEnum(titleFont)
+params.Size = titleSize
+params.Width = 400
+local okBounds, bounds = pcall(function()
+	return TextService:GetTextBoundsAsync(params)
 end)
+if okBounds and bounds then
+	measuredWidth = bounds.X
+end
 
 local verifiedBadge = Instance.new("ImageLabel")
 verifiedBadge.Name = "VerifiedBadge"
@@ -1138,7 +1117,7 @@ patchBackdrop.Parent = card
 
 local patchCard = Instance.new("Frame")
 patchCard.Name = "PatchNotesCard"
-patchCard.Size = UDim2.fromOffset(386, 266)
+patchCard.Size = UDim2.fromOffset(386, 380)
 patchCard.Position = UDim2.fromScale(0.5, 0.5)
 patchCard.AnchorPoint = Vector2.new(0.5, 0.5)
 patchCard.BackgroundColor3 = Color3.fromRGB(11, 24, 43)
@@ -1210,7 +1189,7 @@ patchPillCorner.Parent = patchPill
 local patchPillText = Instance.new("TextLabel")
 patchPillText.Size = UDim2.fromScale(1, 1)
 patchPillText.BackgroundTransparency = 1
-patchPillText.Text = "❄  ANNOUNCEMENT"
+patchPillText.Text = "❄ ANNOUNCEMENT"
 patchPillText.TextColor3 = Color3.fromRGB(145, 242, 255)
 patchPillText.TextSize = 10
 patchPillText.Font = Enum.Font.GothamBlack
@@ -1229,9 +1208,25 @@ patchTitle.Font = Enum.Font.GothamBlack
 patchTitle.ZIndex = 27
 patchTitle.Parent = patchCard
 
+-- Scrollable patch body (moved <Next Update> content lives here now)
+local patchBodyScroll = Instance.new("ScrollingFrame")
+patchBodyScroll.Name = "PatchBodyScroll"
+patchBodyScroll.Size = UDim2.new(1, -36, 0, 220)
+patchBodyScroll.Position = UDim2.fromOffset(18, 78)
+patchBodyScroll.BackgroundTransparency = 1
+patchBodyScroll.BorderSizePixel = 0
+patchBodyScroll.ScrollBarThickness = 4
+patchBodyScroll.ScrollBarImageColor3 = Color3.fromRGB(115, 238, 255)
+patchBodyScroll.CanvasSize = UDim2.fromOffset(0, 0)
+patchBodyScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+patchBodyScroll.ScrollingDirection = Enum.ScrollingDirection.Y
+patchBodyScroll.ZIndex = 27
+patchBodyScroll.Parent = patchCard
+
 local patchBody = Instance.new("TextLabel")
-patchBody.Size = UDim2.new(1, -36, 0, 118)
-patchBody.Position = UDim2.fromOffset(18, 78)
+patchBody.Name = "PatchBody"
+patchBody.Size = UDim2.new(1, -10, 0, 0)
+patchBody.AutomaticSize = Enum.AutomaticSize.Y
 patchBody.BackgroundTransparency = 1
 patchBody.Text = PATCH_NOTES_BODY
 patchBody.TextColor3 = Color3.fromRGB(218, 242, 255)
@@ -1240,8 +1235,9 @@ patchBody.TextXAlignment = Enum.TextXAlignment.Left
 patchBody.TextYAlignment = Enum.TextYAlignment.Top
 patchBody.TextSize = 12
 patchBody.Font = Enum.Font.GothamBold
+patchBody.LineHeight = 1.1
 patchBody.ZIndex = 27
-patchBody.Parent = patchCard
+patchBody.Parent = patchBodyScroll
 
 local patchOldBtn = Instance.new("TextButton")
 patchOldBtn.Size = UDim2.fromOffset(124, 38)
@@ -1287,6 +1283,7 @@ local function openPatchNotesModal()
 	patchBackdrop.Visible = true
 	patchBackdrop.BackgroundTransparency = 1
 	patchScale.Scale = 0.65
+	patchBodyScroll.CanvasPosition = Vector2.new(0, 0)
 
 	TweenService:Create(patchBackdrop, TweenInfo.new(0.16), { BackgroundTransparency = 0.52 }):Play()
 	TweenService:Create(patchScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
@@ -1742,6 +1739,36 @@ local function createActionCard(cfg)
 	tagLabel.Font = Enum.Font.GothamBold
 	tagLabel.Parent = btn
 
+	-- Optional side tag (e.g. "Coming Soon FrostRblx V2")
+	local sideTagLabel = nil
+	if cfg.SideTag and cfg.SideTag ~= "" then
+		sideTagLabel = Instance.new("TextLabel")
+		sideTagLabel.Name = "SideTag"
+		sideTagLabel.Size = UDim2.new(0, 160, 0, 18)
+		sideTagLabel.Position = UDim2.new(1, -200, 0, 6)
+		sideTagLabel.BackgroundColor3 = Color3.fromRGB(24, 52, 82)
+		sideTagLabel.BackgroundTransparency = 0.15
+		sideTagLabel.BorderSizePixel = 0
+		sideTagLabel.Text = cfg.SideTag
+		sideTagLabel.TextColor3 = Color3.fromRGB(130, 242, 255)
+		sideTagLabel.TextTransparency = 1
+		sideTagLabel.TextXAlignment = Enum.TextXAlignment.Center
+		sideTagLabel.TextSize = 9
+		sideTagLabel.Font = Enum.Font.GothamBold
+		sideTagLabel.ZIndex = 8
+		sideTagLabel.Parent = btn
+
+		local sideCorner = Instance.new("UICorner")
+		sideCorner.CornerRadius = UDim.new(1, 0)
+		sideCorner.Parent = sideTagLabel
+
+		local sideStroke = Instance.new("UIStroke")
+		sideStroke.Thickness = 1
+		sideStroke.Color = Color3.fromRGB(115, 238, 255)
+		sideStroke.Transparency = 0.35
+		sideStroke.Parent = sideTagLabel
+	end
+
 	local titleText = Instance.new("TextLabel")
 	titleText.Size = UDim2.new(1, -66, 0, 22)
 	titleText.Position = UDim2.fromOffset(18, 21)
@@ -1876,6 +1903,9 @@ local function createActionCard(cfg)
 			TweenService:Create(stroke, TweenInfo.new(0.22), { Transparency = locked and 0.35 or 0.3 }):Play()
 			TweenService:Create(leftBar, TweenInfo.new(0.22), { BackgroundTransparency = 0 }):Play()
 			TweenService:Create(tagLabel, TweenInfo.new(0.22), { TextTransparency = 0 }):Play()
+			if sideTagLabel then
+				TweenService:Create(sideTagLabel, TweenInfo.new(0.22), { TextTransparency = 0 }):Play()
+			end
 			TweenService:Create(titleText, TweenInfo.new(0.22), { TextTransparency = locked and 0.25 or 0 }):Play()
 			TweenService:Create(subText, TweenInfo.new(0.22), { TextTransparency = 0 }):Play()
 			TweenService:Create(arrow, TweenInfo.new(0.22), { TextTransparency = 0 }):Play()
@@ -1901,6 +1931,7 @@ local recommendedBtn, revealRecommended, triggerRecommendedLock = createActionCa
 	Name = "RecommendedScriptButton",
 	YPos = 173,
 	Tag = "PRIMARY BUILD",
+	SideTag = RECOMMENDED_SIDE_TAG,
 	Title = "Recommended Script",
 	Subtitle = "Full stability and balanced performance",
 	StartColor = Color3.fromRGB(20, 105, 158),
