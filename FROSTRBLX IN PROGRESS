@@ -14,10 +14,10 @@ local UPDATE_IN_PROGRESS = true
 local UPDATE_LOCK_MESSAGE = "Please Wait For The Update"
 
 local LOCK_POPUP_LINES = {
-	"HOLD UP — This build is NOT FINISHED yet! FrostRblx are still wiring up the new mechanics.",
-	"MAINTENANCE MODE — Currently on maintenance so nothing breaks mid-fight. Check back soon!",
-	"STILL COOKING — Patch is mid-update right now. Tap Old Script above if you want to run right away.",
-	"LOCKED FOR PATCHING — New Fight In A Town build is being tuned and tested before release.",
+	"HOLD UP — This build is NOT FINISHED yet! We're still wiring up and testing new features.",
+	"MAINTENANCE MODE — Currently on maintenance so nothing bugs out mid-fight. Check back soon!",
+	"STILL COOKING — Fresh update is being pushed right now. You can run Old Script or wait it out.",
+	"LOCKED FOR PATCHING — New Fight In A Town build is being tuned before going live.",
 }
 
 local localPlayer = Players.LocalPlayer
@@ -47,11 +47,12 @@ if existingGui then
 	end)
 end
 
--- Put your NEW Recommended raw GitHub link below when ready:
-local RECOMMENDED_URL = "https://raw.githubusercontent.com/upcloudfrost1-dev/FrostRblx-Fight-In-A-Town/refs/heads/main/FrostRblxUi.txt"
--- Previous Recommended script moved here so Old Script stays unlocked:
-local OLD_SCRIPT_URL = "https://raw.githubusercontent.com/upcloudfrost1-dev/FrostRblx-Fight-In-A-Town/refs/heads/main/FrostRblxUi.txt"
-local BETA_TEST_URL = "https://raw.githubusercontent.com/upcloudfrost1-dev/FrostRblx-Fight-In-A-Town/refs/heads/main/update3.txt"
+-- Paste your NEW Recommended and Beta Test raw GitHub URLs below:
+local RECOMMENDED_URL = ""
+local BETA_TEST_URL = ""
+
+-- Previous Beta Test URL moved here so Old Script stays unlocked:
+local OLD_SCRIPT_URL = "https://raw.githubusercontent.com/upcloudfrost1-dev/FrostRblx-Fight-In-A-Town/refs/heads/main/update3.txt"
 local YOUTUBE_CHANNEL_URL = "https://youtube.com/@frostrblxscripts?si=hk9FkA2FRFaiJOhs"
 
 local DISCORD_WEBHOOK_URL = "https://discord.com/api/webhooks/1578965738365124658/d5X7s98ZNb2aBIa8tGn84moeZoTTcE6I1DhRa_XYiWlZruOCrDeH_2dm7942S6iqeyoO"
@@ -701,41 +702,42 @@ local vfxLayer = Instance.new("Frame")
 vfxLayer.Name = "FrostVfxLayer"
 vfxLayer.Size = UDim2.fromScale(1, 1)
 vfxLayer.BackgroundTransparency = 1
-vfxLayer.ZIndex = 20
+vfxLayer.ZIndex = 36
 vfxLayer.Parent = card
 
-local function spawnFrostBurst(localPos, accentColor)
+local function spawnFrostBurst(localPos, accentColor, count)
 	if not isActive or not vfxLayer.Parent then
 		return
 	end
-	for k = 1, 12 do
+	local burstCount = count or 14
+	for k = 1, burstCount do
 		local spark = Instance.new("Frame")
-		local sSize = math.random(4, 9)
+		local sSize = math.random(4, 10)
 		spark.Size = UDim2.fromOffset(sSize, sSize)
 		spark.Position = UDim2.fromOffset(localPos.X, localPos.Y)
 		spark.AnchorPoint = Vector2.new(0.5, 0.5)
 		spark.Rotation = math.random(0, 360)
-		spark.BackgroundColor3 = (k % 2 == 0) and accentColor or Color3.fromRGB(240, 253, 255)
-		spark.BackgroundTransparency = 0.08
+		spark.BackgroundColor3 = (k % 2 == 0) and accentColor or Color3.fromRGB(245, 254, 255)
+		spark.BackgroundTransparency = 0.05
 		spark.BorderSizePixel = 0
-		spark.ZIndex = 21
+		spark.ZIndex = 37
 		spark.Parent = vfxLayer
 
 		local sCorner = Instance.new("UICorner")
 		sCorner.CornerRadius = UDim.new(0, 2)
 		sCorner.Parent = spark
 
-		local angle = (k / 12) * math.pi * 2 + math.random(-20, 20) * 0.01
-		local dist = math.random(28, 72)
+		local angle = (k / burstCount) * math.pi * 2 + math.random(-22, 22) * 0.01
+		local dist = math.random(32, 92)
 		local targetX = localPos.X + math.cos(angle) * dist
 		local targetY = localPos.Y + math.sin(angle) * dist
 
 		local burstTween = TweenService:Create(
 			spark,
-			TweenInfo.new(0.36, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+			TweenInfo.new(0.42, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 			{
 				Position = UDim2.fromOffset(targetX, targetY),
-				Rotation = spark.Rotation + math.random(90, 220),
+				Rotation = spark.Rotation + math.random(120, 260),
 				BackgroundTransparency = 1,
 				Size = UDim2.fromOffset(2, 2),
 			}
@@ -1080,7 +1082,7 @@ divGrad.Transparency = NumberSequence.new({
 divGrad.Parent = divider
 
 -- =========================================================
--- LIVELY MAINTENANCE / NOT FINISHED POP-UP MODAL
+-- ENHANCED LIVELY POP-UP MODAL WITH MULTI-LAYER VFX
 -- =========================================================
 local lockModalBackdrop = Instance.new("TextButton")
 lockModalBackdrop.Name = "LockModalBackdrop"
@@ -1094,9 +1096,24 @@ lockModalBackdrop.Visible = false
 lockModalBackdrop.ZIndex = 28
 lockModalBackdrop.Parent = card
 
+local lockAuraRing = Instance.new("Frame")
+lockAuraRing.Name = "LockAuraRing"
+lockAuraRing.Size = UDim2.fromOffset(398, 256)
+lockAuraRing.Position = UDim2.fromScale(0.5, 0.5)
+lockAuraRing.AnchorPoint = Vector2.new(0.5, 0.5)
+lockAuraRing.BackgroundColor3 = Color3.fromRGB(255, 175, 55)
+lockAuraRing.BackgroundTransparency = 0.85
+lockAuraRing.BorderSizePixel = 0
+lockAuraRing.ZIndex = 29
+lockAuraRing.Parent = lockModalBackdrop
+
+local lockAuraCorner = Instance.new("UICorner")
+lockAuraCorner.CornerRadius = UDim.new(0, 22)
+lockAuraCorner.Parent = lockAuraRing
+
 local lockModalCard = Instance.new("Frame")
 lockModalCard.Name = "LockModalCard"
-lockModalCard.Size = UDim2.fromOffset(374, 212)
+lockModalCard.Size = UDim2.fromOffset(384, 242)
 lockModalCard.Position = UDim2.fromScale(0.5, 0.5)
 lockModalCard.AnchorPoint = Vector2.new(0.5, 0.5)
 lockModalCard.BackgroundColor3 = Color3.fromRGB(12, 24, 42)
@@ -1106,33 +1123,59 @@ lockModalCard.ZIndex = 30
 lockModalCard.Parent = lockModalBackdrop
 
 local lockModalScale = Instance.new("UIScale")
-lockModalScale.Scale = 0.72
+lockModalScale.Scale = 0.65
 lockModalScale.Parent = lockModalCard
 
 local lockModalCorner = Instance.new("UICorner")
-lockModalCorner.CornerRadius = UDim.new(0, 16)
+lockModalCorner.CornerRadius = UDim.new(0, 17)
 lockModalCorner.Parent = lockModalCard
 
 local lockModalStroke = Instance.new("UIStroke")
-lockModalStroke.Thickness = 2.2
-lockModalStroke.Color = Color3.fromRGB(255, 190, 85)
+lockModalStroke.Thickness = 2.4
+lockModalStroke.Color = Color3.fromRGB(255, 255, 255)
 lockModalStroke.Parent = lockModalCard
+
+local lockRimGrad = Instance.new("UIGradient")
+lockRimGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 195, 80)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(115, 238, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 110, 120)),
+})
+lockRimGrad.Parent = lockModalStroke
 
 local lockModalGrad = Instance.new("UIGradient")
 lockModalGrad.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(56, 36, 20)),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(16, 32, 54)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(10, 18, 34)),
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(64, 38, 18)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(15, 30, 52)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(8, 16, 30)),
 })
 lockModalGrad.Rotation = 135
 lockModalGrad.Parent = lockModalCard
 
+local lockTopBeam = Instance.new("Frame")
+lockTopBeam.Size = UDim2.new(1, 0, 0, 3)
+lockTopBeam.Position = UDim2.fromScale(0, 0)
+lockTopBeam.BackgroundColor3 = Color3.fromRGB(255, 200, 90)
+lockTopBeam.BorderSizePixel = 0
+lockTopBeam.ZIndex = 33
+lockTopBeam.Parent = lockModalCard
+
+local lockSheenBar = Instance.new("Frame")
+lockSheenBar.Size = UDim2.new(0.32, 0, 2, 0)
+lockSheenBar.Position = UDim2.fromScale(-0.45, -0.5)
+lockSheenBar.Rotation = 22
+lockSheenBar.BackgroundColor3 = Color3.fromRGB(255, 245, 215)
+lockSheenBar.BackgroundTransparency = 0.86
+lockSheenBar.BorderSizePixel = 0
+lockSheenBar.ZIndex = 31
+lockSheenBar.Parent = lockModalCard
+
 local lockBadgePill = Instance.new("Frame")
-lockBadgePill.Size = UDim2.fromOffset(166, 24)
+lockBadgePill.Size = UDim2.fromOffset(172, 24)
 lockBadgePill.Position = UDim2.fromOffset(18, 16)
-lockBadgePill.BackgroundColor3 = Color3.fromRGB(78, 44, 16)
+lockBadgePill.BackgroundColor3 = Color3.fromRGB(82, 46, 16)
 lockBadgePill.BorderSizePixel = 0
-lockBadgePill.ZIndex = 31
+lockBadgePill.ZIndex = 32
 lockBadgePill.Parent = lockModalCard
 
 local lockBadgeCorner = Instance.new("UICorner")
@@ -1143,11 +1186,33 @@ local lockBadgeText = Instance.new("TextLabel")
 lockBadgeText.Size = UDim2.fromScale(1, 1)
 lockBadgeText.BackgroundTransparency = 1
 lockBadgeText.Text = "⚡ UPDATE IN PROGRESS"
-lockBadgeText.TextColor3 = Color3.fromRGB(255, 215, 115)
+lockBadgeText.TextColor3 = Color3.fromRGB(255, 220, 120)
 lockBadgeText.TextSize = 10
 lockBadgeText.Font = Enum.Font.GothamBlack
-lockBadgeText.ZIndex = 32
+lockBadgeText.ZIndex = 33
 lockBadgeText.Parent = lockBadgePill
+
+local lockTargetPill = Instance.new("Frame")
+lockTargetPill.Size = UDim2.fromOffset(124, 24)
+lockTargetPill.Position = UDim2.new(1, -142, 0, 16)
+lockTargetPill.BackgroundColor3 = Color3.fromRGB(16, 44, 72)
+lockTargetPill.BorderSizePixel = 0
+lockTargetPill.ZIndex = 32
+lockTargetPill.Parent = lockModalCard
+
+local lockTargetCorner = Instance.new("UICorner")
+lockTargetCorner.CornerRadius = UDim.new(1, 0)
+lockTargetCorner.Parent = lockTargetPill
+
+local lockTargetText = Instance.new("TextLabel")
+lockTargetText.Size = UDim2.fromScale(1, 1)
+lockTargetText.BackgroundTransparency = 1
+lockTargetText.Text = "TARGET LOCKED"
+lockTargetText.TextColor3 = Color3.fromRGB(125, 240, 255)
+lockTargetText.TextSize = 10
+lockTargetText.Font = Enum.Font.Code
+lockTargetText.ZIndex = 33
+lockTargetText.Parent = lockTargetPill
 
 local lockModalTitle = Instance.new("TextLabel")
 lockModalTitle.Size = UDim2.new(1, -36, 0, 28)
@@ -1158,26 +1223,43 @@ lockModalTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
 lockModalTitle.TextXAlignment = Enum.TextXAlignment.Left
 lockModalTitle.TextSize = 19
 lockModalTitle.Font = Enum.Font.GothamBlack
-lockModalTitle.ZIndex = 31
+lockModalTitle.ZIndex = 32
 lockModalTitle.Parent = lockModalCard
 
 local lockModalDesc = Instance.new("TextLabel")
-lockModalDesc.Size = UDim2.new(1, -36, 0, 56)
+lockModalDesc.Size = UDim2.new(1, -36, 0, 62)
 lockModalDesc.Position = UDim2.fromOffset(18, 78)
 lockModalDesc.BackgroundTransparency = 1
 lockModalDesc.Text = LOCK_POPUP_LINES[1]
-lockModalDesc.TextColor3 = Color3.fromRGB(215, 236, 255)
+lockModalDesc.TextColor3 = Color3.fromRGB(220, 240, 255)
 lockModalDesc.TextWrapped = true
 lockModalDesc.TextXAlignment = Enum.TextXAlignment.Left
 lockModalDesc.TextYAlignment = Enum.TextYAlignment.Top
 lockModalDesc.TextSize = 13
 lockModalDesc.Font = Enum.Font.GothamBold
-lockModalDesc.ZIndex = 31
+lockModalDesc.ZIndex = 32
 lockModalDesc.Parent = lockModalCard
 
+local lockOldBtn = Instance.new("TextButton")
+lockOldBtn.Size = UDim2.fromOffset(112, 34)
+lockOldBtn.Position = UDim2.new(0, 18, 1, -86)
+lockOldBtn.BackgroundColor3 = Color3.fromRGB(18, 78, 118)
+lockOldBtn.BorderSizePixel = 0
+lockOldBtn.Text = "Run Old Script"
+lockOldBtn.TextColor3 = Color3.fromRGB(185, 250, 255)
+lockOldBtn.TextSize = 11
+lockOldBtn.Font = Enum.Font.GothamBold
+lockOldBtn.AutoButtonColor = false
+lockOldBtn.ZIndex = 32
+lockOldBtn.Parent = lockModalCard
+
+local lockOldCorner = Instance.new("UICorner")
+lockOldCorner.CornerRadius = UDim.new(0, 9)
+lockOldCorner.Parent = lockOldBtn
+
 local lockCycleBtn = Instance.new("TextButton")
-lockCycleBtn.Size = UDim2.fromOffset(118, 36)
-lockCycleBtn.Position = UDim2.new(0, 18, 1, -52)
+lockCycleBtn.Size = UDim2.fromOffset(112, 38)
+lockCycleBtn.Position = UDim2.new(0, 18, 1, -46)
 lockCycleBtn.BackgroundColor3 = Color3.fromRGB(24, 52, 84)
 lockCycleBtn.BorderSizePixel = 0
 lockCycleBtn.Text = "Next Status"
@@ -1185,7 +1267,7 @@ lockCycleBtn.TextColor3 = Color3.fromRGB(165, 242, 255)
 lockCycleBtn.TextSize = 12
 lockCycleBtn.Font = Enum.Font.GothamBold
 lockCycleBtn.AutoButtonColor = false
-lockCycleBtn.ZIndex = 31
+lockCycleBtn.ZIndex = 32
 lockCycleBtn.Parent = lockModalCard
 
 local lockCycleCorner = Instance.new("UICorner")
@@ -1193,16 +1275,16 @@ lockCycleCorner.CornerRadius = UDim.new(0, 10)
 lockCycleCorner.Parent = lockCycleBtn
 
 local lockOkayBtn = Instance.new("TextButton")
-lockOkayBtn.Size = UDim2.fromOffset(212, 36)
-lockOkayBtn.Position = UDim2.new(1, -230, 1, -52)
-lockOkayBtn.BackgroundColor3 = Color3.fromRGB(225, 145, 35)
+lockOkayBtn.Size = UDim2.fromOffset(224, 38)
+lockOkayBtn.Position = UDim2.new(1, -242, 1, -46)
+lockOkayBtn.BackgroundColor3 = Color3.fromRGB(230, 150, 35)
 lockOkayBtn.BorderSizePixel = 0
 lockOkayBtn.Text = "Got It — Please Wait"
 lockOkayBtn.TextColor3 = Color3.fromRGB(15, 18, 24)
 lockOkayBtn.TextSize = 12
 lockOkayBtn.Font = Enum.Font.GothamBlack
 lockOkayBtn.AutoButtonColor = false
-lockOkayBtn.ZIndex = 31
+lockOkayBtn.ZIndex = 32
 lockOkayBtn.Parent = lockModalCard
 
 local lockOkayCorner = Instance.new("UICorner")
@@ -1221,23 +1303,37 @@ local function pickRandomLockLine()
 	return LOCK_POPUP_LINES[idx]
 end
 
+local function triggerModalSheen()
+	if not lockModalOpen or not lockSheenBar.Parent then
+		return
+	end
+	lockSheenBar.Position = UDim2.fromScale(-0.45, -0.5)
+	TweenService:Create(
+		lockSheenBar,
+		TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Position = UDim2.fromScale(1.4, -0.5) }
+	):Play()
+end
+
 local function openLockModal(scriptLabel, burstColor)
 	if not isActive or not lockModalBackdrop.Parent then
 		return
 	end
 	lockModalOpen = true
-	lockModalTitle.Text = UPDATE_LOCK_MESSAGE .. " (" .. scriptLabel .. ")"
+	lockTargetText.Text = string.upper(scriptLabel)
+	lockModalTitle.Text = UPDATE_LOCK_MESSAGE
 	lockModalDesc.Text = pickRandomLockLine()
 	lockModalBackdrop.Visible = true
 	lockModalBackdrop.BackgroundTransparency = 1
-	lockModalScale.Scale = 0.72
+	lockModalScale.Scale = 0.62
 
-	TweenService:Create(lockModalBackdrop, TweenInfo.new(0.16), { BackgroundTransparency = 0.52 }):Play()
-	TweenService:Create(lockModalScale, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+	TweenService:Create(lockModalBackdrop, TweenInfo.new(0.16), { BackgroundTransparency = 0.55 }):Play()
+	TweenService:Create(lockModalScale, TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 		Scale = 1,
 	}):Play()
 
-	spawnFrostBurst(Vector2.new(BASE_WIDTH * 0.5, BASE_HEIGHT * 0.45), burstColor or Color3.fromRGB(255, 195, 95))
+	triggerModalSheen()
+	spawnFrostBurst(Vector2.new(BASE_WIDTH * 0.5, BASE_HEIGHT * 0.45), burstColor or Color3.fromRGB(255, 195, 95), 18)
 end
 
 local function closeLockModal()
@@ -1247,7 +1343,7 @@ local function closeLockModal()
 	lockModalOpen = false
 	TweenService:Create(lockModalBackdrop, TweenInfo.new(0.14), { BackgroundTransparency = 1 }):Play()
 	local sc = TweenService:Create(lockModalScale, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-		Scale = 0.78,
+		Scale = 0.72,
 	})
 	sc:Play()
 	sc.Completed:Connect(function()
@@ -1257,9 +1353,79 @@ local function closeLockModal()
 	end)
 end
 
+local function executeRemoteScript(url)
+	task.spawn(function()
+		local okFetch, sourceOrErr = fetchRemoteText(url)
+		if not okFetch or type(sourceOrErr) ~= "string" then
+			warn("[FrostRblx Hub] Fetch failed: " .. tostring(sourceOrErr))
+			return
+		end
+
+		local okCompile, fnOrErr = compileSource(sourceOrErr)
+		if not okCompile or type(fnOrErr) ~= "function" then
+			warn("[FrostRblx Hub] Compile failed: " .. tostring(fnOrErr))
+			return
+		end
+
+		local okRun, runErr = pcall(fnOrErr)
+		if not okRun then
+			warn("[FrostRblx Hub] Runtime error: " .. tostring(runErr))
+		end
+	end)
+end
+
+local isClosing = false
+
+local function destroyHubCleanly()
+	isActive = false
+	if renderConn then
+		pcall(function()
+			renderConn:Disconnect()
+		end)
+		renderConn = nil
+	end
+	if screenGui and screenGui.Parent then
+		pcall(function()
+			screenGui:Destroy()
+		end)
+	end
+end
+
+local function closeGui(callbackAfterDestroy)
+	if isClosing then
+		return
+	end
+	isClosing = true
+	isActive = false
+
+	introFlash.BackgroundTransparency = 0.65
+	TweenService:Create(introFlash, TweenInfo.new(0.16), { BackgroundTransparency = 1 }):Play()
+	TweenService:Create(backdrop, TweenInfo.new(0.15), { BackgroundTransparency = 1 }):Play()
+	local exitTween = TweenService:Create(
+		uiScale,
+		TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		{ Scale = targetScale * 0.78 }
+	)
+	exitTween:Play()
+
+	task.delay(0.16, function()
+		destroyHubCleanly()
+		if callbackAfterDestroy then
+			callbackAfterDestroy()
+		end
+	end)
+end
+
+lockOldBtn.Activated:Connect(function()
+	spawnFrostBurst(Vector2.new(BASE_WIDTH * 0.5, BASE_HEIGHT * 0.45), Color3.fromRGB(125, 245, 255), 16)
+	executeRemoteScript(OLD_SCRIPT_URL)
+	closeGui(nil)
+end)
+
 lockCycleBtn.Activated:Connect(function()
 	lockModalDesc.Text = pickRandomLockLine()
-	spawnFrostBurst(Vector2.new(BASE_WIDTH * 0.5, BASE_HEIGHT * 0.45), Color3.fromRGB(95, 238, 255))
+	triggerModalSheen()
+	spawnFrostBurst(Vector2.new(BASE_WIDTH * 0.5, BASE_HEIGHT * 0.45), Color3.fromRGB(95, 238, 255), 14)
 end)
 
 lockOkayBtn.Activated:Connect(closeLockModal)
@@ -1475,7 +1641,7 @@ local oldScriptBtn, revealOldScript = createActionCard({
 	YPos = 98,
 	Tag = "LEGACY BUILD • UNLOCKED",
 	Title = "Old Script",
-	Subtitle = "Previous stable build available right now",
+	Subtitle = "Previous build available right now",
 	StartColor = Color3.fromRGB(22, 92, 138),
 	EndColor = Color3.fromRGB(10, 44, 80),
 	Accent = Color3.fromRGB(125, 245, 255),
@@ -1908,7 +2074,7 @@ sendSuggestBtn.Activated:Connect(function()
 			charCountLabel.TextColor3 = Color3.fromRGB(145, 228, 255)
 			local relX = (sendSuggestBtn.AbsolutePosition.X + sendSuggestBtn.AbsoluteSize.X * 0.5) - card.AbsolutePosition.X
 			local relY = (sendSuggestBtn.AbsolutePosition.Y + sendSuggestBtn.AbsoluteSize.Y * 0.5) - card.AbsolutePosition.Y
-			spawnFrostBurst(Vector2.new(relX, relY), Color3.fromRGB(95, 238, 255))
+			spawnFrostBurst(Vector2.new(relX, relY), Color3.fromRGB(95, 238, 255), 14)
 			refreshCooldownUI()
 		else
 			sendSuggestBtn.Text = "Send"
@@ -1989,7 +2155,7 @@ task.spawn(function()
 		{ Scale = targetScale }
 	):Play()
 
-	spawnFrostBurst(Vector2.new(BASE_WIDTH * 0.5, BASE_HEIGHT * 0.35), Color3.fromRGB(115, 238, 255))
+	spawnFrostBurst(Vector2.new(BASE_WIDTH * 0.5, BASE_HEIGHT * 0.35), Color3.fromRGB(115, 238, 255), 16)
 
 	TweenService:Create(titleLabel, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 		Position = UDim2.fromOffset(0, 0),
@@ -2025,7 +2191,7 @@ if workspace.CurrentCamera then
 	end)
 end
 
-local renderConn = RunService.RenderStepped:Connect(function(dt)
+renderConn = RunService.RenderStepped:Connect(function(dt)
 	if not isActive or not screenGui.Parent then
 		return
 	end
@@ -2046,7 +2212,9 @@ local renderConn = RunService.RenderStepped:Connect(function(dt)
 	ambientGlowOrb.BackgroundTransparency = 0.88 + math.sin(clockNow * 2.1) * 0.03
 
 	if lockModalOpen and lockModalStroke.Parent then
-		lockModalStroke.Transparency = 0.1 + math.sin(clockNow * 6) * 0.1
+		lockRimGrad.Rotation = (lockRimGrad.Rotation + dt * 110) % 360
+		lockAuraRing.BackgroundTransparency = 0.82 + math.sin(clockNow * 5.2) * 0.06
+		lockTopBeam.Position = UDim2.fromScale(math.sin(clockNow * 3.5) * 0.08, 0)
 	end
 
 	for _, sData in ipairs(shards) do
@@ -2081,50 +2249,6 @@ task.spawn(function()
 	end
 end)
 
-local isClosing = false
-
-local function destroyHubCleanly()
-	isActive = false
-	introRunning = false
-	if renderConn then
-		pcall(function()
-			renderConn:Disconnect()
-		end)
-		renderConn = nil
-	end
-	if screenGui and screenGui.Parent then
-		pcall(function()
-			screenGui:Destroy()
-		end)
-	end
-end
-
-local function closeGui(callbackAfterDestroy)
-	if isClosing then
-		return
-	end
-	isClosing = true
-	isActive = false
-	introRunning = false
-
-	introFlash.BackgroundTransparency = 0.65
-	TweenService:Create(introFlash, TweenInfo.new(0.16), { BackgroundTransparency = 1 }):Play()
-	TweenService:Create(backdrop, TweenInfo.new(0.15), { BackgroundTransparency = 1 }):Play()
-	local exitTween = TweenService:Create(
-		uiScale,
-		TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-		{ Scale = targetScale * 0.78 }
-	)
-	exitTween:Play()
-
-	task.delay(0.16, function()
-		destroyHubCleanly()
-		if callbackAfterDestroy then
-			callbackAfterDestroy()
-		end
-	end)
-end
-
 local function openYouTubeChannel()
 	local opened = false
 	pcall(function()
@@ -2139,27 +2263,6 @@ local function openYouTubeChannel()
 	end
 end
 
-local function executeRemoteScript(url)
-	task.spawn(function()
-		local okFetch, sourceOrErr = fetchRemoteText(url)
-		if not okFetch or type(sourceOrErr) ~= "string" then
-			warn("[FrostRblx Hub] Fetch failed: " .. tostring(sourceOrErr))
-			return
-		end
-
-		local okCompile, fnOrErr = compileSource(sourceOrErr)
-		if not okCompile or type(fnOrErr) ~= "function" then
-			warn("[FrostRblx Hub] Compile failed: " .. tostring(fnOrErr))
-			return
-		end
-
-		local okRun, runErr = pcall(fnOrErr)
-		if not okRun then
-			warn("[FrostRblx Hub] Runtime error: " .. tostring(runErr))
-		end
-	end)
-end
-
 local function handleScriptButton(btn, url, burstColor, isLocked, lockNoticeFn)
 	if isLocked then
 		if lockNoticeFn then
@@ -2170,7 +2273,7 @@ local function handleScriptButton(btn, url, burstColor, isLocked, lockNoticeFn)
 
 	local relX = (btn.AbsolutePosition.X + btn.AbsoluteSize.X * 0.5) - card.AbsolutePosition.X
 	local relY = (btn.AbsolutePosition.Y + btn.AbsoluteSize.Y * 0.5) - card.AbsolutePosition.Y
-	spawnFrostBurst(Vector2.new(relX, relY), burstColor)
+	spawnFrostBurst(Vector2.new(relX, relY), burstColor, 14)
 
 	executeRemoteScript(url)
 	closeGui(nil)
@@ -2179,7 +2282,7 @@ end
 ytButton.Activated:Connect(function()
 	local relX = (ytButton.AbsolutePosition.X + ytButton.AbsoluteSize.X * 0.5) - card.AbsolutePosition.X
 	local relY = (ytButton.AbsolutePosition.Y + ytButton.AbsoluteSize.Y * 0.5) - card.AbsolutePosition.Y
-	spawnFrostBurst(Vector2.new(relX, relY), Color3.fromRGB(255, 85, 105))
+	spawnFrostBurst(Vector2.new(relX, relY), Color3.fromRGB(255, 85, 105), 14)
 	openYouTubeChannel()
 end)
 
