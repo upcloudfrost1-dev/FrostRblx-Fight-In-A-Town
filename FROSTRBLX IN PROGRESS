@@ -13,6 +13,8 @@ local UserInputService = game:GetService("UserInputService")
 local UPDATE_IN_PROGRESS = true
 local UPDATE_LOCK_MESSAGE = "Please Wait For The Update"
 
+local PATCH_NOTES_BODY = "Sorry for the locked scripts—because the game updated, running unpatched builds could get you banned if I can't patch them right away. However, I patched parts of the Old Script so it stays safer and more undetected for you. That's all for now!\n\n-FrostRblx (Sub)"
+
 local LOCK_POPUP_LINES = {
 	"HOLD UP — This build is NOT FINISHED yet! We're still wiring up and testing new features.",
 	"MAINTENANCE MODE — Currently on maintenance so nothing bugs out mid-fight. Check back soon!",
@@ -22,20 +24,68 @@ local LOCK_POPUP_LINES = {
 
 local localPlayer = Players.LocalPlayer
 
+local function getRootEnv()
+	if type(getgenv) == "function" then
+		local ok, env = pcall(getgenv)
+		if ok and type(env) == "table" then
+			return env
+		end
+	end
+	return shared
+end
+
 local function getGuiParent()
+	if type(gethui) == "function" then
+		local okHui, hui = pcall(gethui)
+		if okHui and hui then
+			return hui
+		end
+	end
+
+	local env = getRootEnv()
+	if type(env) == "table" and type(env.gethui) == "function" then
+		local okEnvHui, envHui = pcall(env.gethui)
+		if okEnvHui and envHui then
+			return envHui
+		end
+	end
+
 	if localPlayer then
 		local pg = localPlayer:FindFirstChildOfClass("PlayerGui")
 		if pg then
 			return pg
 		end
 	end
+
 	local okCore, resCore = pcall(function()
 		return CoreGui
 	end)
 	if okCore and resCore then
 		return resCore
 	end
+
 	return localPlayer and localPlayer:WaitForChild("PlayerGui", 5) or workspace
+end
+
+local function protectScreenGui(gui)
+	if not gui then
+		return
+	end
+	if type(protectgui) == "function" then
+		pcall(protectgui, gui)
+	end
+	if type(syn) == "table" and type(syn.protect_gui) == "function" then
+		pcall(syn.protect_gui, gui)
+	end
+	local env = getRootEnv()
+	if type(env) == "table" then
+		if type(env.protectgui) == "function" then
+			pcall(env.protectgui, gui)
+		end
+		if type(env.syn) == "table" and type(env.syn.protect_gui) == "function" then
+			pcall(env.syn.protect_gui, gui)
+		end
+	end
 end
 
 local guiParent = getGuiParent()
@@ -176,16 +226,6 @@ local function decodeCooldownBlob(blob)
 		return nil
 	end
 	return tonumber(tsPart)
-end
-
-local function getRootEnv()
-	if type(getgenv) == "function" then
-		local ok, env = pcall(getgenv)
-		if ok and type(env) == "table" then
-			return env
-		end
-	end
-	return shared
 end
 
 local function loadLastSuggestionTime()
@@ -399,6 +439,7 @@ screenGui.Name = "FrostRblxHub"
 screenGui.ResetOnSpawn = false
 screenGui.IgnoreGuiInset = true
 screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+protectScreenGui(screenGui)
 screenGui.Parent = guiParent
 
 local isActive = true
@@ -702,7 +743,7 @@ local vfxLayer = Instance.new("Frame")
 vfxLayer.Name = "FrostVfxLayer"
 vfxLayer.Size = UDim2.fromScale(1, 1)
 vfxLayer.BackgroundTransparency = 1
-vfxLayer.ZIndex = 36
+vfxLayer.ZIndex = 38
 vfxLayer.Parent = card
 
 local function spawnFrostBurst(localPos, accentColor, count)
@@ -720,7 +761,7 @@ local function spawnFrostBurst(localPos, accentColor, count)
 		spark.BackgroundColor3 = (k % 2 == 0) and accentColor or Color3.fromRGB(245, 254, 255)
 		spark.BackgroundTransparency = 0.05
 		spark.BorderSizePixel = 0
-		spark.ZIndex = 37
+		spark.ZIndex = 39
 		spark.Parent = vfxLayer
 
 		local sCorner = Instance.new("UICorner")
@@ -964,18 +1005,17 @@ local badgeSizePx = 20
 local badgeGapPx = 6
 local measuredWidth = 192
 
-local params = Instance.new("GetTextBoundsParams")
-params.Text = titleTextValue
-params.Font = Font.fromEnum(titleFont)
-params.Size = titleSize
-params.Width = 400
-
-local okBounds, bounds = pcall(function()
-	return TextService:GetTextBoundsAsync(params)
+pcall(function()
+	local params = Instance.new("GetTextBoundsParams")
+	params.Text = titleTextValue
+	params.Font = Font.fromEnum(titleFont)
+	params.Size = titleSize
+	params.Width = 400
+	local bounds = TextService:GetTextBoundsAsync(params)
+	if bounds and bounds.X then
+		measuredWidth = bounds.X
+	end
 end)
-if okBounds and bounds then
-	measuredWidth = bounds.X
-end
 
 local verifiedBadge = Instance.new("ImageLabel")
 verifiedBadge.Name = "VerifiedBadge"
@@ -1080,6 +1120,205 @@ divGrad.Transparency = NumberSequence.new({
 	NumberSequenceKeypoint.new(1, 0.9),
 })
 divGrad.Parent = divider
+
+-- =========================================================
+-- PATCH NOTES POP-UP MODAL (SHOWN ON LOAD)
+-- =========================================================
+local patchBackdrop = Instance.new("TextButton")
+patchBackdrop.Name = "PatchNotesBackdrop"
+patchBackdrop.Size = UDim2.fromScale(1, 1)
+patchBackdrop.BackgroundColor3 = Color3.fromRGB(2, 7, 15)
+patchBackdrop.BackgroundTransparency = 1
+patchBackdrop.BorderSizePixel = 0
+patchBackdrop.Text = ""
+patchBackdrop.AutoButtonColor = false
+patchBackdrop.Visible = false
+patchBackdrop.ZIndex = 24
+patchBackdrop.Parent = card
+
+local patchCard = Instance.new("Frame")
+patchCard.Name = "PatchNotesCard"
+patchCard.Size = UDim2.fromOffset(386, 266)
+patchCard.Position = UDim2.fromScale(0.5, 0.5)
+patchCard.AnchorPoint = Vector2.new(0.5, 0.5)
+patchCard.BackgroundColor3 = Color3.fromRGB(11, 24, 43)
+patchCard.BorderSizePixel = 0
+patchCard.ClipsDescendants = true
+patchCard.ZIndex = 26
+patchCard.Parent = patchBackdrop
+
+local patchScale = Instance.new("UIScale")
+patchScale.Scale = 0.65
+patchScale.Parent = patchCard
+
+local patchCorner = Instance.new("UICorner")
+patchCorner.CornerRadius = UDim.new(0, 17)
+patchCorner.Parent = patchCard
+
+local patchStroke = Instance.new("UIStroke")
+patchStroke.Thickness = 2.2
+patchStroke.Color = Color3.fromRGB(255, 255, 255)
+patchStroke.Parent = patchCard
+
+local patchRimGrad = Instance.new("UIGradient")
+patchRimGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(115, 238, 255)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(245, 254, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(55, 165, 255)),
+})
+patchRimGrad.Parent = patchStroke
+
+local patchGrad = Instance.new("UIGradient")
+patchGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(20, 50, 86)),
+	ColorSequenceKeypoint.new(0.55, Color3.fromRGB(10, 22, 40)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(5, 12, 24)),
+})
+patchGrad.Rotation = 135
+patchGrad.Parent = patchCard
+
+local patchTopBar = Instance.new("Frame")
+patchTopBar.Size = UDim2.new(1, 0, 0, 3)
+patchTopBar.Position = UDim2.fromScale(0, 0)
+patchTopBar.BackgroundColor3 = Color3.fromRGB(115, 238, 255)
+patchTopBar.BorderSizePixel = 0
+patchTopBar.ZIndex = 27
+patchTopBar.Parent = patchCard
+
+local patchSheen = Instance.new("Frame")
+patchSheen.Size = UDim2.new(0.35, 0, 2, 0)
+patchSheen.Position = UDim2.fromScale(-0.45, -0.5)
+patchSheen.Rotation = 22
+patchSheen.BackgroundColor3 = Color3.fromRGB(220, 250, 255)
+patchSheen.BackgroundTransparency = 0.86
+patchSheen.BorderSizePixel = 0
+patchSheen.ZIndex = 26
+patchSheen.Parent = patchCard
+
+local patchPill = Instance.new("Frame")
+patchPill.Size = UDim2.fromOffset(132, 24)
+patchPill.Position = UDim2.fromOffset(18, 16)
+patchPill.BackgroundColor3 = Color3.fromRGB(16, 48, 82)
+patchPill.BorderSizePixel = 0
+patchPill.ZIndex = 27
+patchPill.Parent = patchCard
+
+local patchPillCorner = Instance.new("UICorner")
+patchPillCorner.CornerRadius = UDim.new(1, 0)
+patchPillCorner.Parent = patchPill
+
+local patchPillText = Instance.new("TextLabel")
+patchPillText.Size = UDim2.fromScale(1, 1)
+patchPillText.BackgroundTransparency = 1
+patchPillText.Text = "❄  ANNOUNCEMENT"
+patchPillText.TextColor3 = Color3.fromRGB(145, 242, 255)
+patchPillText.TextSize = 10
+patchPillText.Font = Enum.Font.GothamBlack
+patchPillText.ZIndex = 28
+patchPillText.Parent = patchPill
+
+local patchTitle = Instance.new("TextLabel")
+patchTitle.Size = UDim2.new(1, -36, 0, 28)
+patchTitle.Position = UDim2.fromOffset(18, 45)
+patchTitle.BackgroundTransparency = 1
+patchTitle.Text = "--Patch Notes--"
+patchTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+patchTitle.TextXAlignment = Enum.TextXAlignment.Left
+patchTitle.TextSize = 20
+patchTitle.Font = Enum.Font.GothamBlack
+patchTitle.ZIndex = 27
+patchTitle.Parent = patchCard
+
+local patchBody = Instance.new("TextLabel")
+patchBody.Size = UDim2.new(1, -36, 0, 118)
+patchBody.Position = UDim2.fromOffset(18, 78)
+patchBody.BackgroundTransparency = 1
+patchBody.Text = PATCH_NOTES_BODY
+patchBody.TextColor3 = Color3.fromRGB(218, 242, 255)
+patchBody.TextWrapped = true
+patchBody.TextXAlignment = Enum.TextXAlignment.Left
+patchBody.TextYAlignment = Enum.TextYAlignment.Top
+patchBody.TextSize = 12
+patchBody.Font = Enum.Font.GothamBold
+patchBody.ZIndex = 27
+patchBody.Parent = patchCard
+
+local patchOldBtn = Instance.new("TextButton")
+patchOldBtn.Size = UDim2.fromOffset(124, 38)
+patchOldBtn.Position = UDim2.new(0, 18, 1, -52)
+patchOldBtn.BackgroundColor3 = Color3.fromRGB(20, 86, 130)
+patchOldBtn.BorderSizePixel = 0
+patchOldBtn.Text = "Run Old Script"
+patchOldBtn.TextColor3 = Color3.fromRGB(190, 250, 255)
+patchOldBtn.TextSize = 12
+patchOldBtn.Font = Enum.Font.GothamBold
+patchOldBtn.AutoButtonColor = false
+patchOldBtn.ZIndex = 27
+patchOldBtn.Parent = patchCard
+
+local patchOldCorner = Instance.new("UICorner")
+patchOldCorner.CornerRadius = UDim.new(0, 10)
+patchOldCorner.Parent = patchOldBtn
+
+local patchCloseBtn = Instance.new("TextButton")
+patchCloseBtn.Size = UDim2.fromOffset(214, 38)
+patchCloseBtn.Position = UDim2.new(1, -232, 1, -52)
+patchCloseBtn.BackgroundColor3 = Color3.fromRGB(36, 155, 225)
+patchCloseBtn.BorderSizePixel = 0
+patchCloseBtn.Text = "Got It — Open Hub"
+patchCloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+patchCloseBtn.TextSize = 12
+patchCloseBtn.Font = Enum.Font.GothamBlack
+patchCloseBtn.AutoButtonColor = false
+patchCloseBtn.ZIndex = 27
+patchCloseBtn.Parent = patchCard
+
+local patchCloseCorner = Instance.new("UICorner")
+patchCloseCorner.CornerRadius = UDim.new(0, 10)
+patchCloseCorner.Parent = patchCloseBtn
+
+local patchModalOpen = false
+
+local function openPatchNotesModal()
+	if not isActive or not patchBackdrop.Parent then
+		return
+	end
+	patchModalOpen = true
+	patchBackdrop.Visible = true
+	patchBackdrop.BackgroundTransparency = 1
+	patchScale.Scale = 0.65
+
+	TweenService:Create(patchBackdrop, TweenInfo.new(0.16), { BackgroundTransparency = 0.52 }):Play()
+	TweenService:Create(patchScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		Scale = 1,
+	}):Play()
+
+	patchSheen.Position = UDim2.fromScale(-0.45, -0.5)
+	TweenService:Create(
+		patchSheen,
+		TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Position = UDim2.fromScale(1.4, -0.5) }
+	):Play()
+
+	spawnFrostBurst(Vector2.new(BASE_WIDTH * 0.5, BASE_HEIGHT * 0.45), Color3.fromRGB(115, 238, 255), 16)
+end
+
+local function closePatchNotesModal()
+	if not patchModalOpen then
+		return
+	end
+	patchModalOpen = false
+	TweenService:Create(patchBackdrop, TweenInfo.new(0.14), { BackgroundTransparency = 1 }):Play()
+	local sc = TweenService:Create(patchScale, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Scale = 0.72,
+	})
+	sc:Play()
+	sc.Completed:Connect(function()
+		if not patchModalOpen and patchBackdrop.Parent then
+			patchBackdrop.Visible = false
+		end
+	end)
+end
 
 -- =========================================================
 -- ENHANCED LIVELY POP-UP MODAL WITH MULTI-LAYER VFX
@@ -1375,6 +1614,7 @@ local function executeRemoteScript(url)
 end
 
 local isClosing = false
+local renderConn = nil
 
 local function destroyHubCleanly()
 	isActive = false
@@ -1415,6 +1655,15 @@ local function closeGui(callbackAfterDestroy)
 		end
 	end)
 end
+
+patchOldBtn.Activated:Connect(function()
+	spawnFrostBurst(Vector2.new(BASE_WIDTH * 0.5, BASE_HEIGHT * 0.45), Color3.fromRGB(125, 245, 255), 16)
+	executeRemoteScript(OLD_SCRIPT_URL)
+	closeGui(nil)
+end)
+
+patchCloseBtn.Activated:Connect(closePatchNotesModal)
+patchBackdrop.Activated:Connect(closePatchNotesModal)
 
 lockOldBtn.Activated:Connect(function()
 	spawnFrostBurst(Vector2.new(BASE_WIDTH * 0.5, BASE_HEIGHT * 0.45), Color3.fromRGB(125, 245, 255), 16)
@@ -1641,7 +1890,7 @@ local oldScriptBtn, revealOldScript = createActionCard({
 	YPos = 98,
 	Tag = "LEGACY BUILD • UNLOCKED",
 	Title = "Old Script",
-	Subtitle = "Previous build available right now",
+	Subtitle = "Patched build available right now",
 	StartColor = Color3.fromRGB(22, 92, 138),
 	EndColor = Color3.fromRGB(10, 44, 80),
 	Accent = Color3.fromRGB(125, 245, 255),
@@ -2178,6 +2427,12 @@ task.spawn(function()
 	revealOldScript(0.08)
 	revealRecommended(0.13)
 	revealBeta(0.18)
+
+	task.delay(0.28, function()
+		if isActive and screenGui.Parent then
+			openPatchNotesModal()
+		end
+	end)
 end)
 
 if workspace.CurrentCamera then
@@ -2210,6 +2465,10 @@ renderConn = RunService.RenderStepped:Connect(function(dt)
 	pillStroke.Transparency = 0.25 + math.cos(clockNow * 3.4) * 0.14
 	sysStroke.Transparency = 0.25 + math.sin(clockNow * 4.5) * 0.18
 	ambientGlowOrb.BackgroundTransparency = 0.88 + math.sin(clockNow * 2.1) * 0.03
+
+	if patchModalOpen and patchStroke.Parent then
+		patchRimGrad.Rotation = (patchRimGrad.Rotation + dt * 85) % 360
+	end
 
 	if lockModalOpen and lockModalStroke.Parent then
 		lockRimGrad.Rotation = (lockRimGrad.Rotation + dt * 110) % 360
