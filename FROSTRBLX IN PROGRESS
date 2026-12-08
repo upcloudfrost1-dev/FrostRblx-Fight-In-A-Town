@@ -13,6 +13,13 @@ local UserInputService = game:GetService("UserInputService")
 local UPDATE_IN_PROGRESS = true
 local UPDATE_LOCK_MESSAGE = "Please Wait For The Update"
 
+local LOCK_POPUP_LINES = {
+	"HOLD UP — This build is NOT FINISHED yet! Devs are still wiring up the new mechanics.",
+	"MAINTENANCE MODE — Currently on maintenance so nothing breaks mid-fight. Check back soon!",
+	"STILL COOKING — Patch is mid-update right now. Tap Old Script above if you want to run right away.",
+	"LOCKED FOR PATCHING — New Fight In A Town build is being tuned and tested before release.",
+}
+
 local localPlayer = Players.LocalPlayer
 
 local function getGuiParent()
@@ -40,7 +47,10 @@ if existingGui then
 	end)
 end
 
+-- Put your NEW Recommended raw GitHub link below when ready:
 local RECOMMENDED_URL = "https://raw.githubusercontent.com/upcloudfrost1-dev/FrostRblx-Fight-In-A-Town/refs/heads/main/FrostRblxUi.txt"
+-- Previous Recommended script moved here so Old Script stays unlocked:
+local OLD_SCRIPT_URL = "https://raw.githubusercontent.com/upcloudfrost1-dev/FrostRblx-Fight-In-A-Town/refs/heads/main/FrostRblxUi.txt"
 local BETA_TEST_URL = "https://raw.githubusercontent.com/upcloudfrost1-dev/FrostRblx-Fight-In-A-Town/refs/heads/main/update3.txt"
 local YOUTUBE_CHANNEL_URL = "https://youtube.com/@frostrblxscripts?si=hk9FkA2FRFaiJOhs"
 
@@ -53,11 +63,11 @@ local VERIFIED_BADGE_IMAGE = "rbxthumb://type=Asset&id=71326541180468&w=150&h=15
 local YOUTUBE_ICON_IMAGE = "rbxthumb://type=Asset&id=1275974022&w=150&h=150"
 
 local TALK_LINES = UPDATE_IN_PROGRESS and {
-	"Please Wait For The Update — both Recommended and Beta scripts are updating right now",
+	"Please Wait For The Update — Recommended and Beta are locked, Old Script is ready above",
 	"tap FrostRblxScripts up top and sub while you wait for the new Fight In A Town update",
-	"Please Wait For The Update — new builds are being pushed so nothing breaks on your end",
+	"Please Wait For The Update — new builds are still on maintenance so nothing bugs out",
 	"sub to FrostRblxScripts up top so you catch the drop as soon as the update finishes",
-	"Please Wait For The Update — Recommended and Beta buttons are locked during maintenance",
+	"Old Script above stays unlocked while Recommended and Beta finish updating",
 } or {
 	"tap FrostRblxScripts up top and sub so u dont miss when new Fight In A Town stuff drops",
 	"if this frost ui feels clean sub to FrostRblxScripts so we keep making more builds for y'all",
@@ -550,7 +560,7 @@ introSubLabel.Parent = introStage
 -- VIBRANT FROSTRBLX HUB UI
 -- =========================================================
 local BASE_WIDTH = 446
-local BASE_HEIGHT = 464
+local BASE_HEIGHT = 538
 
 local container = Instance.new("Frame")
 container.Name = "Container"
@@ -570,10 +580,10 @@ local function computeTargetScale()
 	local cam = workspace.CurrentCamera
 	local viewport = cam and cam.ViewportSize or Vector2.new(1280, 720)
 	local isMobile = UserInputService.TouchEnabled or viewport.X < 768
-	local marginFactor = isMobile and 0.82 or 0.92
+	local marginFactor = isMobile and 0.84 or 0.92
 	local fitW = (viewport.X * marginFactor) / BASE_WIDTH
 	local fitH = (viewport.Y * marginFactor) / BASE_HEIGHT
-	return math.clamp(math.min(fitW, fitH, isMobile and 0.78 or 1), 0.42, 1)
+	return math.clamp(math.min(fitW, fitH, isMobile and 0.72 or 1), 0.38, 1)
 end
 
 local targetScale = computeTargetScale()
@@ -1069,15 +1079,201 @@ divGrad.Transparency = NumberSequence.new({
 })
 divGrad.Parent = divider
 
+-- =========================================================
+-- LIVELY MAINTENANCE / NOT FINISHED POP-UP MODAL
+-- =========================================================
+local lockModalBackdrop = Instance.new("TextButton")
+lockModalBackdrop.Name = "LockModalBackdrop"
+lockModalBackdrop.Size = UDim2.fromScale(1, 1)
+lockModalBackdrop.BackgroundColor3 = Color3.fromRGB(2, 7, 15)
+lockModalBackdrop.BackgroundTransparency = 1
+lockModalBackdrop.BorderSizePixel = 0
+lockModalBackdrop.Text = ""
+lockModalBackdrop.AutoButtonColor = false
+lockModalBackdrop.Visible = false
+lockModalBackdrop.ZIndex = 28
+lockModalBackdrop.Parent = card
+
+local lockModalCard = Instance.new("Frame")
+lockModalCard.Name = "LockModalCard"
+lockModalCard.Size = UDim2.fromOffset(374, 212)
+lockModalCard.Position = UDim2.fromScale(0.5, 0.5)
+lockModalCard.AnchorPoint = Vector2.new(0.5, 0.5)
+lockModalCard.BackgroundColor3 = Color3.fromRGB(12, 24, 42)
+lockModalCard.BorderSizePixel = 0
+lockModalCard.ClipsDescendants = true
+lockModalCard.ZIndex = 30
+lockModalCard.Parent = lockModalBackdrop
+
+local lockModalScale = Instance.new("UIScale")
+lockModalScale.Scale = 0.72
+lockModalScale.Parent = lockModalCard
+
+local lockModalCorner = Instance.new("UICorner")
+lockModalCorner.CornerRadius = UDim.new(0, 16)
+lockModalCorner.Parent = lockModalCard
+
+local lockModalStroke = Instance.new("UIStroke")
+lockModalStroke.Thickness = 2.2
+lockModalStroke.Color = Color3.fromRGB(255, 190, 85)
+lockModalStroke.Parent = lockModalCard
+
+local lockModalGrad = Instance.new("UIGradient")
+lockModalGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(56, 36, 20)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(16, 32, 54)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(10, 18, 34)),
+})
+lockModalGrad.Rotation = 135
+lockModalGrad.Parent = lockModalCard
+
+local lockBadgePill = Instance.new("Frame")
+lockBadgePill.Size = UDim2.fromOffset(166, 24)
+lockBadgePill.Position = UDim2.fromOffset(18, 16)
+lockBadgePill.BackgroundColor3 = Color3.fromRGB(78, 44, 16)
+lockBadgePill.BorderSizePixel = 0
+lockBadgePill.ZIndex = 31
+lockBadgePill.Parent = lockModalCard
+
+local lockBadgeCorner = Instance.new("UICorner")
+lockBadgeCorner.CornerRadius = UDim.new(1, 0)
+lockBadgeCorner.Parent = lockBadgePill
+
+local lockBadgeText = Instance.new("TextLabel")
+lockBadgeText.Size = UDim2.fromScale(1, 1)
+lockBadgeText.BackgroundTransparency = 1
+lockBadgeText.Text = "⚡ UPDATE IN PROGRESS"
+lockBadgeText.TextColor3 = Color3.fromRGB(255, 215, 115)
+lockBadgeText.TextSize = 10
+lockBadgeText.Font = Enum.Font.GothamBlack
+lockBadgeText.ZIndex = 32
+lockBadgeText.Parent = lockBadgePill
+
+local lockModalTitle = Instance.new("TextLabel")
+lockModalTitle.Size = UDim2.new(1, -36, 0, 28)
+lockModalTitle.Position = UDim2.fromOffset(18, 46)
+lockModalTitle.BackgroundTransparency = 1
+lockModalTitle.Text = UPDATE_LOCK_MESSAGE
+lockModalTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+lockModalTitle.TextXAlignment = Enum.TextXAlignment.Left
+lockModalTitle.TextSize = 19
+lockModalTitle.Font = Enum.Font.GothamBlack
+lockModalTitle.ZIndex = 31
+lockModalTitle.Parent = lockModalCard
+
+local lockModalDesc = Instance.new("TextLabel")
+lockModalDesc.Size = UDim2.new(1, -36, 0, 56)
+lockModalDesc.Position = UDim2.fromOffset(18, 78)
+lockModalDesc.BackgroundTransparency = 1
+lockModalDesc.Text = LOCK_POPUP_LINES[1]
+lockModalDesc.TextColor3 = Color3.fromRGB(215, 236, 255)
+lockModalDesc.TextWrapped = true
+lockModalDesc.TextXAlignment = Enum.TextXAlignment.Left
+lockModalDesc.TextYAlignment = Enum.TextYAlignment.Top
+lockModalDesc.TextSize = 13
+lockModalDesc.Font = Enum.Font.GothamBold
+lockModalDesc.ZIndex = 31
+lockModalDesc.Parent = lockModalCard
+
+local lockCycleBtn = Instance.new("TextButton")
+lockCycleBtn.Size = UDim2.fromOffset(118, 36)
+lockCycleBtn.Position = UDim2.new(0, 18, 1, -52)
+lockCycleBtn.BackgroundColor3 = Color3.fromRGB(24, 52, 84)
+lockCycleBtn.BorderSizePixel = 0
+lockCycleBtn.Text = "Next Status"
+lockCycleBtn.TextColor3 = Color3.fromRGB(165, 242, 255)
+lockCycleBtn.TextSize = 12
+lockCycleBtn.Font = Enum.Font.GothamBold
+lockCycleBtn.AutoButtonColor = false
+lockCycleBtn.ZIndex = 31
+lockCycleBtn.Parent = lockModalCard
+
+local lockCycleCorner = Instance.new("UICorner")
+lockCycleCorner.CornerRadius = UDim.new(0, 10)
+lockCycleCorner.Parent = lockCycleBtn
+
+local lockOkayBtn = Instance.new("TextButton")
+lockOkayBtn.Size = UDim2.fromOffset(212, 36)
+lockOkayBtn.Position = UDim2.new(1, -230, 1, -52)
+lockOkayBtn.BackgroundColor3 = Color3.fromRGB(225, 145, 35)
+lockOkayBtn.BorderSizePixel = 0
+lockOkayBtn.Text = "Got It — Please Wait"
+lockOkayBtn.TextColor3 = Color3.fromRGB(15, 18, 24)
+lockOkayBtn.TextSize = 12
+lockOkayBtn.Font = Enum.Font.GothamBlack
+lockOkayBtn.AutoButtonColor = false
+lockOkayBtn.ZIndex = 31
+lockOkayBtn.Parent = lockModalCard
+
+local lockOkayCorner = Instance.new("UICorner")
+lockOkayCorner.CornerRadius = UDim.new(0, 10)
+lockOkayCorner.Parent = lockOkayBtn
+
+local lockModalOpen = false
+local lastLockLineIdx = 0
+
+local function pickRandomLockLine()
+	local idx = math.random(1, #LOCK_POPUP_LINES)
+	if #LOCK_POPUP_LINES > 1 and idx == lastLockLineIdx then
+		idx = (idx % #LOCK_POPUP_LINES) + 1
+	end
+	lastLockLineIdx = idx
+	return LOCK_POPUP_LINES[idx]
+end
+
+local function openLockModal(scriptLabel, burstColor)
+	if not isActive or not lockModalBackdrop.Parent then
+		return
+	end
+	lockModalOpen = true
+	lockModalTitle.Text = UPDATE_LOCK_MESSAGE .. " (" .. scriptLabel .. ")"
+	lockModalDesc.Text = pickRandomLockLine()
+	lockModalBackdrop.Visible = true
+	lockModalBackdrop.BackgroundTransparency = 1
+	lockModalScale.Scale = 0.72
+
+	TweenService:Create(lockModalBackdrop, TweenInfo.new(0.16), { BackgroundTransparency = 0.52 }):Play()
+	TweenService:Create(lockModalScale, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		Scale = 1,
+	}):Play()
+
+	spawnFrostBurst(Vector2.new(BASE_WIDTH * 0.5, BASE_HEIGHT * 0.45), burstColor or Color3.fromRGB(255, 195, 95))
+end
+
+local function closeLockModal()
+	if not lockModalOpen then
+		return
+	end
+	lockModalOpen = false
+	TweenService:Create(lockModalBackdrop, TweenInfo.new(0.14), { BackgroundTransparency = 1 }):Play()
+	local sc = TweenService:Create(lockModalScale, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Scale = 0.78,
+	})
+	sc:Play()
+	sc.Completed:Connect(function()
+		if not lockModalOpen and lockModalBackdrop.Parent then
+			lockModalBackdrop.Visible = false
+		end
+	end)
+end
+
+lockCycleBtn.Activated:Connect(function()
+	lockModalDesc.Text = pickRandomLockLine()
+	spawnFrostBurst(Vector2.new(BASE_WIDTH * 0.5, BASE_HEIGHT * 0.45), Color3.fromRGB(95, 238, 255))
+end)
+
+lockOkayBtn.Activated:Connect(closeLockModal)
+lockModalBackdrop.Activated:Connect(closeLockModal)
+
 local function createActionCard(cfg)
-	local locked = UPDATE_IN_PROGRESS
+	local locked = cfg.Locked == true
 	local cardAccent = locked and Color3.fromRGB(255, 195, 95) or cfg.Accent
 	local cardStart = locked and Color3.fromRGB(48, 34, 22) or cfg.StartColor
 	local cardEnd = locked and Color3.fromRGB(24, 18, 16) or cfg.EndColor
 
 	local btn = Instance.new("TextButton")
 	btn.Name = cfg.Name
-	btn.Size = UDim2.new(1, -44, 0, 72)
+	btn.Size = UDim2.new(1, -44, 0, 68)
 	btn.Position = UDim2.fromOffset(22, cfg.YPos + 24)
 	btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	btn.BackgroundTransparency = 1
@@ -1121,7 +1317,7 @@ local function createActionCard(cfg)
 
 	local tagLabel = Instance.new("TextLabel")
 	tagLabel.Size = UDim2.new(1, -66, 0, 14)
-	tagLabel.Position = UDim2.fromOffset(18, 9)
+	tagLabel.Position = UDim2.fromOffset(18, 8)
 	tagLabel.BackgroundTransparency = 1
 	tagLabel.Text = locked and "UPDATING • LOCKED" or cfg.Tag
 	tagLabel.TextColor3 = cardAccent
@@ -1132,20 +1328,20 @@ local function createActionCard(cfg)
 	tagLabel.Parent = btn
 
 	local titleText = Instance.new("TextLabel")
-	titleText.Size = UDim2.new(1, -66, 0, 24)
-	titleText.Position = UDim2.fromOffset(18, 23)
+	titleText.Size = UDim2.new(1, -66, 0, 22)
+	titleText.Position = UDim2.fromOffset(18, 21)
 	titleText.BackgroundTransparency = 1
 	titleText.Text = cfg.Title
 	titleText.TextColor3 = locked and Color3.fromRGB(220, 228, 238) or Color3.fromRGB(252, 255, 255)
 	titleText.TextTransparency = 1
 	titleText.TextXAlignment = Enum.TextXAlignment.Left
-	titleText.TextSize = 18
+	titleText.TextSize = 17
 	titleText.Font = Enum.Font.GothamBold
 	titleText.Parent = btn
 
 	local subText = Instance.new("TextLabel")
 	subText.Size = UDim2.new(1, -66, 0, 16)
-	subText.Position = UDim2.fromOffset(18, 48)
+	subText.Position = UDim2.fromOffset(18, 45)
 	subText.BackgroundTransparency = 1
 	subText.Text = locked and UPDATE_LOCK_MESSAGE or cfg.Subtitle
 	subText.TextColor3 = locked and Color3.fromRGB(255, 205, 115) or Color3.fromRGB(190, 232, 252)
@@ -1156,13 +1352,13 @@ local function createActionCard(cfg)
 	subText.Parent = btn
 
 	local arrow = Instance.new("TextLabel")
-	arrow.Size = UDim2.fromOffset(28, 72)
+	arrow.Size = UDim2.fromOffset(28, 68)
 	arrow.Position = UDim2.new(1, -36, 0, 0)
 	arrow.BackgroundTransparency = 1
 	arrow.Text = locked and "!" or ">"
 	arrow.TextColor3 = cardAccent
 	arrow.TextTransparency = 1
-	arrow.TextSize = 21
+	arrow.TextSize = 20
 	arrow.Font = Enum.Font.GothamBold
 	arrow.Parent = btn
 
@@ -1180,6 +1376,7 @@ local function createActionCard(cfg)
 		subText.Text = UPDATE_LOCK_MESSAGE
 		subText.TextColor3 = Color3.fromRGB(255, 130, 135)
 		TweenService:Create(stroke, TweenInfo.new(0.12), { Color = Color3.fromRGB(255, 110, 115), Transparency = 0 }):Play()
+		openLockModal(cfg.Title, cardAccent)
 		if isShaking then
 			return
 		end
@@ -1234,11 +1431,10 @@ local function createActionCard(cfg)
 
 	btn.MouseButton1Down:Connect(function()
 		if locked then
-			triggerLockedNotice()
 			return
 		end
 		TweenService:Create(btn, TweenInfo.new(0.07), {
-			Size = UDim2.new(1, -50, 0, 68),
+			Size = UDim2.new(1, -50, 0, 64),
 			Position = UDim2.fromOffset(25, cfg.YPos + 2),
 		}):Play()
 	end)
@@ -1248,7 +1444,7 @@ local function createActionCard(cfg)
 			return
 		end
 		TweenService:Create(btn, TweenInfo.new(0.11), {
-			Size = UDim2.new(1, -44, 0, 72),
+			Size = UDim2.new(1, -44, 0, 68),
 			Position = UDim2.fromOffset(22, cfg.YPos),
 		}):Play()
 	end)
@@ -1274,32 +1470,46 @@ local function createActionCard(cfg)
 	return btn, reveal, triggerLockedNotice
 end
 
+local oldScriptBtn, revealOldScript = createActionCard({
+	Name = "OldScriptButton",
+	YPos = 98,
+	Tag = "LEGACY BUILD • UNLOCKED",
+	Title = "Old Script",
+	Subtitle = "Previous stable build available right now",
+	StartColor = Color3.fromRGB(22, 92, 138),
+	EndColor = Color3.fromRGB(10, 44, 80),
+	Accent = Color3.fromRGB(125, 245, 255),
+	Locked = false,
+})
+
 local recommendedBtn, revealRecommended, triggerRecommendedLock = createActionCard({
 	Name = "RecommendedScriptButton",
-	YPos = 99,
+	YPos = 173,
 	Tag = "PRIMARY BUILD",
 	Title = "Recommended Script",
 	Subtitle = "Full stability and balanced performance",
 	StartColor = Color3.fromRGB(20, 105, 158),
 	EndColor = Color3.fromRGB(10, 52, 95),
 	Accent = Color3.fromRGB(95, 238, 255),
+	Locked = UPDATE_IN_PROGRESS,
 })
 
 local betaTestBtn, revealBeta, triggerBetaLock = createActionCard({
 	Name = "BetaTestScriptButton",
-	YPos = 179,
+	YPos = 248,
 	Tag = "PREVIEW BUILD",
 	Title = "Beta Test Script",
 	Subtitle = "Upcoming mechanics and active testing",
 	StartColor = Color3.fromRGB(42, 72, 162),
 	EndColor = Color3.fromRGB(18, 34, 94),
 	Accent = Color3.fromRGB(160, 198, 255),
+	Locked = UPDATE_IN_PROGRESS,
 })
 
 local talkBox = Instance.new("Frame")
 talkBox.Name = "ChannelTalkBox"
-talkBox.Size = UDim2.new(1, -44, 0, 68)
-talkBox.Position = UDim2.fromOffset(22, 259)
+talkBox.Size = UDim2.new(1, -44, 0, 64)
+talkBox.Position = UDim2.fromOffset(22, 326)
 talkBox.BackgroundColor3 = Color3.fromRGB(14, 34, 60)
 talkBox.BackgroundTransparency = 0.16
 talkBox.BorderSizePixel = 0
@@ -1340,7 +1550,7 @@ talkLabel.TextColor3 = UPDATE_IN_PROGRESS and Color3.fromRGB(255, 225, 165) or C
 talkLabel.TextWrapped = true
 talkLabel.TextXAlignment = Enum.TextXAlignment.Left
 talkLabel.TextYAlignment = Enum.TextYAlignment.Center
-talkLabel.TextSize = 13
+talkLabel.TextSize = 12
 talkLabel.Font = Enum.Font.GothamBold
 talkLabel.ZIndex = 9
 talkLabel.Parent = talkBox
@@ -1385,11 +1595,11 @@ task.spawn(function()
 	end
 end)
 
-local SUGGEST_Y_POS = 336
+local SUGGEST_Y_POS = 400
 
 local suggestSection = Instance.new("Frame")
 suggestSection.Name = "SuggestionSection"
-suggestSection.Size = UDim2.new(1, -44, 0, 106)
+suggestSection.Size = UDim2.new(1, -44, 0, 114)
 suggestSection.Position = UDim2.fromOffset(22, SUGGEST_Y_POS)
 suggestSection.BackgroundColor3 = Color3.fromRGB(12, 27, 48)
 suggestSection.BackgroundTransparency = 0.18
@@ -1435,7 +1645,7 @@ end)
 
 local suggestBox = Instance.new("TextBox")
 suggestBox.Name = "SuggestionInput"
-suggestBox.Size = UDim2.new(1, -104, 0, 56)
+suggestBox.Size = UDim2.new(1, -104, 0, 62)
 suggestBox.Position = UDim2.fromOffset(10, 10)
 suggestBox.BackgroundColor3 = Color3.fromRGB(7, 16, 30)
 suggestBox.BackgroundTransparency = 0.1
@@ -1475,7 +1685,7 @@ boxPad.Parent = suggestBox
 local charCountLabel = Instance.new("TextLabel")
 charCountLabel.Name = "CharCounter"
 charCountLabel.Size = UDim2.fromOffset(90, 20)
-charCountLabel.Position = UDim2.new(1, -100, 0, 74)
+charCountLabel.Position = UDim2.new(1, -100, 0, 80)
 charCountLabel.BackgroundTransparency = 1
 charCountLabel.Text = "0/" .. tostring(MAX_CHARS)
 charCountLabel.TextColor3 = Color3.fromRGB(145, 228, 255)
@@ -1521,7 +1731,7 @@ end)
 
 local sendSuggestBtn = Instance.new("TextButton")
 sendSuggestBtn.Name = "SendSuggestionButton"
-sendSuggestBtn.Size = UDim2.fromOffset(82, 56)
+sendSuggestBtn.Size = UDim2.fromOffset(82, 62)
 sendSuggestBtn.Position = UDim2.new(1, -92, 0, 10)
 sendSuggestBtn.BackgroundColor3 = Color3.fromRGB(22, 108, 162)
 sendSuggestBtn.BorderSizePixel = 0
@@ -1560,14 +1770,14 @@ end)
 
 sendSuggestBtn.MouseButton1Down:Connect(function()
 	TweenService:Create(sendSuggestBtn, TweenInfo.new(0.07), {
-		Size = UDim2.fromOffset(78, 52),
+		Size = UDim2.fromOffset(78, 58),
 		Position = UDim2.new(1, -90, 0, 12),
 	}):Play()
 end)
 
 sendSuggestBtn.MouseButton1Up:Connect(function()
 	TweenService:Create(sendSuggestBtn, TweenInfo.new(0.11), {
-		Size = UDim2.fromOffset(82, 56),
+		Size = UDim2.fromOffset(82, 62),
 		Position = UDim2.new(1, -92, 0, 10),
 	}):Play()
 end)
@@ -1575,7 +1785,7 @@ end)
 local cooldownStatusLabel = Instance.new("TextLabel")
 cooldownStatusLabel.Name = "CooldownStatus"
 cooldownStatusLabel.Size = UDim2.new(1, -115, 0, 20)
-cooldownStatusLabel.Position = UDim2.fromOffset(10, 74)
+cooldownStatusLabel.Position = UDim2.fromOffset(10, 80)
 cooldownStatusLabel.BackgroundTransparency = 1
 cooldownStatusLabel.Text = "Ready • 1 per hour"
 cooldownStatusLabel.TextColor3 = Color3.fromRGB(165, 218, 242)
@@ -1799,8 +2009,9 @@ task.spawn(function()
 		Size = UDim2.new(1, -44, 0, 1),
 	}):Play()
 
-	revealRecommended(0.1)
-	revealBeta(0.16)
+	revealOldScript(0.08)
+	revealRecommended(0.13)
+	revealBeta(0.18)
 end)
 
 if workspace.CurrentCamera then
@@ -1833,6 +2044,10 @@ local renderConn = RunService.RenderStepped:Connect(function(dt)
 	pillStroke.Transparency = 0.25 + math.cos(clockNow * 3.4) * 0.14
 	sysStroke.Transparency = 0.25 + math.sin(clockNow * 4.5) * 0.18
 	ambientGlowOrb.BackgroundTransparency = 0.88 + math.sin(clockNow * 2.1) * 0.03
+
+	if lockModalOpen and lockModalStroke.Parent then
+		lockModalStroke.Transparency = 0.1 + math.sin(clockNow * 6) * 0.1
+	end
 
 	for _, sData in ipairs(shards) do
 		local obj = sData.obj
@@ -1945,8 +2160,8 @@ local function executeRemoteScript(url)
 	end)
 end
 
-local function handleScriptButton(btn, url, burstColor, lockNoticeFn)
-	if UPDATE_IN_PROGRESS then
+local function handleScriptButton(btn, url, burstColor, isLocked, lockNoticeFn)
+	if isLocked then
 		if lockNoticeFn then
 			lockNoticeFn()
 		end
@@ -1972,10 +2187,14 @@ closeBtn.Activated:Connect(function()
 	closeGui(nil)
 end)
 
+oldScriptBtn.Activated:Connect(function()
+	handleScriptButton(oldScriptBtn, OLD_SCRIPT_URL, Color3.fromRGB(125, 245, 255), false, nil)
+end)
+
 recommendedBtn.Activated:Connect(function()
-	handleScriptButton(recommendedBtn, RECOMMENDED_URL, Color3.fromRGB(95, 238, 255), triggerRecommendedLock)
+	handleScriptButton(recommendedBtn, RECOMMENDED_URL, Color3.fromRGB(95, 238, 255), UPDATE_IN_PROGRESS, triggerRecommendedLock)
 end)
 
 betaTestBtn.Activated:Connect(function()
-	handleScriptButton(betaTestBtn, BETA_TEST_URL, Color3.fromRGB(160, 198, 255), triggerBetaLock)
+	handleScriptButton(betaTestBtn, BETA_TEST_URL, Color3.fromRGB(160, 198, 255), UPDATE_IN_PROGRESS, triggerBetaLock)
 end)
