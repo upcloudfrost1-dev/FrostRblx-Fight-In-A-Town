@@ -1,0 +1,381 @@
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+
+local PASTEBIN_URL = "https://pastebin.com/raw/i1x4MM4e"
+local BETA_URL = "https://raw.githubusercontent.com/upcloudfrost1-dev/FrostRblx-Fight-In-A-Town/refs/heads/main/BETA%200.1.1"
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local existingGui = playerGui:FindFirstChild("UpdateNoticePopup")
+if existingGui then
+	existingGui:Destroy()
+end
+
+local function runRemoteScript(url, label)
+	task.spawn(function()
+		local ok, result = pcall(function()
+			local source = game:HttpGet(url)
+			local fn = loadstring(source)
+			assert(type(fn) == "function", "Failed to compile script from " .. label)
+			return fn()
+		end)
+		if not ok then
+			warn(("[UpdateNoticePopup] Error running %s: %s"):format(label, tostring(result)))
+		end
+	end)
+end
+
+-- ScreenGui
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "UpdateNoticePopup"
+screenGui.ResetOnSpawn = false
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.DisplayOrder = 999
+screenGui.Parent = playerGui
+
+-- Dimmed Backdrop + Blur-style Vignette
+local backdrop = Instance.new("Frame")
+backdrop.Name = "Backdrop"
+backdrop.Size = UDim2.fromScale(1, 1)
+backdrop.BackgroundColor3 = Color3.fromRGB(6, 8, 14)
+backdrop.BackgroundTransparency = 1
+backdrop.BorderSizePixel = 0
+backdrop.Parent = screenGui
+
+local backdropGradient = Instance.new("UIGradient")
+backdropGradient.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(16, 22, 42)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(4, 5, 10)),
+})
+backdropGradient.Rotation = 45
+backdropGradient.Parent = backdrop
+
+-- Soft Ambient Glow Behind Card
+local glowFrame = Instance.new("ImageLabel")
+glowFrame.Name = "AmbientGlow"
+glowFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+glowFrame.Position = UDim2.fromScale(0.5, 0.5)
+glowFrame.Size = UDim2.fromOffset(500, 310)
+glowFrame.BackgroundTransparency = 1
+glowFrame.Image = "rbxassetid://5028857084"
+glowFrame.ImageColor3 = Color3.fromRGB(82, 130, 255)
+glowFrame.ImageTransparency = 1
+glowFrame.ZIndex = 1
+glowFrame.Parent = screenGui
+
+-- Main Card
+local card = Instance.new("Frame")
+card.Name = "Card"
+card.AnchorPoint = Vector2.new(0.5, 0.5)
+card.Position = UDim2.fromScale(0.5, 0.56)
+card.Size = UDim2.fromOffset(440, 242)
+card.BackgroundColor3 = Color3.fromRGB(17, 20, 29)
+card.BackgroundTransparency = 1
+card.BorderSizePixel = 0
+card.ZIndex = 2
+card.Parent = screenGui
+
+local cardGradient = Instance.new("UIGradient")
+cardGradient.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(26, 31, 46)),
+	ColorSequenceKeypoint.new(0.6, Color3.fromRGB(17, 20, 29)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(13, 15, 22)),
+})
+cardGradient.Rotation = 135
+cardGradient.Parent = card
+
+local cardScale = Instance.new("UIScale")
+cardScale.Scale = 0.86
+cardScale.Parent = card
+
+local cardCorner = Instance.new("UICorner")
+cardCorner.CornerRadius = UDim.new(0, 16)
+cardCorner.Parent = card
+
+-- Animated Gradient Border
+local cardStroke = Instance.new("UIStroke")
+cardStroke.Thickness = 1.5
+cardStroke.Transparency = 1
+cardStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+cardStroke.Parent = card
+
+local strokeGradient = Instance.new("UIGradient")
+strokeGradient.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(99, 155, 255)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(150, 110, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(70, 215, 255)),
+})
+strokeGradient.Parent = strokeGradient and cardStroke
+
+-- Top Accent Bar
+local accentBar = Instance.new("Frame")
+accentBar.Name = "AccentBar"
+accentBar.Position = UDim2.fromOffset(22, 18)
+accentBar.Size = UDim2.fromOffset(4, 24)
+accentBar.BackgroundColor3 = Color3.fromRGB(99, 155, 255)
+accentBar.BorderSizePixel = 0
+accentBar.ZIndex = 3
+accentBar.Parent = card
+
+local accentCorner = Instance.new("UICorner")
+accentCorner.CornerRadius = UDim.new(1, 0)
+accentCorner.Parent = accentBar
+
+-- Badge Pill ("INCOMPLETE BUILD")
+local badge = Instance.new("Frame")
+badge.Name = "Badge"
+badge.AnchorPoint = Vector2.new(1, 0)
+badge.Position = UDim2.new(1, -22, 0, 19)
+badge.Size = UDim2.fromOffset(118, 22)
+badge.BackgroundColor3 = Color3.fromRGB(99, 155, 255)
+badge.BackgroundTransparency = 0.84
+badge.BorderSizePixel = 0
+badge.ZIndex = 3
+badge.Parent = card
+
+local badgeCorner = Instance.new("UICorner")
+badgeCorner.CornerRadius = UDim.new(1, 0)
+badgeCorner.Parent = badge
+
+local badgeLabel = Instance.new("TextLabel")
+badgeLabel.Size = UDim2.fromScale(1, 1)
+badgeLabel.BackgroundTransparency = 1
+badgeLabel.Font = Enum.Font.GothamBold
+badgeLabel.Text = "INCOMPLETE BUILD"
+badgeLabel.TextColor3 = Color3.fromRGB(145, 188, 255)
+badgeLabel.TextSize = 10
+badgeLabel.ZIndex = 4
+badgeLabel.Parent = badge
+
+-- Title
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Name = "Title"
+titleLabel.Position = UDim2.fromOffset(34, 16)
+titleLabel.Size = UDim2.new(1, -162, 0, 28)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Font = Enum.Font.GothamBold
+titleLabel.Text = "Update Notice"
+titleLabel.TextColor3 = Color3.fromRGB(246, 248, 255)
+titleLabel.TextSize = 20
+titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+titleLabel.ZIndex = 3
+titleLabel.Parent = card
+
+-- Subtle Divider Line
+local divider = Instance.new("Frame")
+divider.Name = "Divider"
+divider.Position = UDim2.fromOffset(22, 52)
+divider.Size = UDim2.new(1, -44, 0, 1)
+divider.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+divider.BackgroundTransparency = 0.9
+divider.BorderSizePixel = 0
+divider.ZIndex = 3
+divider.Parent = card
+
+-- Message Body
+local bodyLabel = Instance.new("TextLabel")
+bodyLabel.Name = "Message"
+bodyLabel.Position = UDim2.fromOffset(22, 64)
+bodyLabel.Size = UDim2.new(1, -44, 0, 96)
+bodyLabel.BackgroundTransparency = 1
+bodyLabel.Font = Enum.Font.Gotham
+bodyLabel.Text = "This is still an incomplete update and has missing features, improved animations, more effects, and a redesigned GUI."
+bodyLabel.TextColor3 = Color3.fromRGB(194, 202, 224)
+bodyLabel.TextSize = 14.5
+bodyLabel.TextWrapped = true
+bodyLabel.TextXAlignment = Enum.TextXAlignment.Left
+bodyLabel.TextYAlignment = Enum.TextYAlignment.Top
+bodyLabel.ZIndex = 3
+bodyLabel.Parent = card
+
+-- Bottom Button Row (Close on left/down side, Got It beside it)
+local buttonContainer = Instance.new("Frame")
+buttonContainer.Name = "Buttons"
+buttonContainer.AnchorPoint = Vector2.new(0.5, 1)
+buttonContainer.Position = UDim2.new(0.5, 0, 1, -20)
+buttonContainer.Size = UDim2.new(1, -44, 0, 44)
+buttonContainer.BackgroundTransparency = 1
+buttonContainer.ZIndex = 3
+buttonContainer.Parent = card
+
+local layout = Instance.new("UIListLayout")
+layout.FillDirection = Enum.FillDirection.Horizontal
+layout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+layout.VerticalAlignment = Enum.VerticalAlignment.Center
+layout.Padding = UDim.new(0, 12)
+layout.Parent = buttonContainer
+
+local function createButton(name, text, bgColor, textColor, isPrimary)
+	local btn = Instance.new("TextButton")
+	btn.Name = name
+	btn.Size = UDim2.new(0.5, -6, 1, 0)
+	btn.BackgroundColor3 = bgColor
+	btn.BorderSizePixel = 0
+	btn.AutoButtonColor = false
+	btn.ClipsDescendants = true
+	btn.Font = Enum.Font.GothamBold
+	btn.Text = text
+	btn.TextColor3 = textColor
+	btn.TextSize = 15
+	btn.ZIndex = 4
+	btn.Parent = buttonContainer
+
+	local scale = Instance.new("UIScale")
+	scale.Scale = 1
+	scale.Parent = btn
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 11)
+	corner.Parent = btn
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = isPrimary and Color3.fromRGB(165, 202, 255) or Color3.fromRGB(255, 255, 255)
+	stroke.Thickness = 1
+	stroke.Transparency = isPrimary and 0.55 or 0.88
+	stroke.Parent = btn
+
+	if isPrimary then
+		local grad = Instance.new("UIGradient")
+		grad.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(88, 148, 255)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(122, 92, 255)),
+		})
+		grad.Rotation = 15
+		grad.Parent = btn
+	end
+
+	btn.MouseEnter:Connect(function()
+		TweenService:Create(scale, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Scale = 1.03
+		}):Play()
+		TweenService:Create(stroke, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Transparency = 0.2
+		}):Play()
+		if not isPrimary then
+			TweenService:Create(btn, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				BackgroundColor3 = bgColor:Lerp(Color3.new(1, 1, 1), 0.14)
+			}):Play()
+		end
+	end)
+
+	btn.MouseLeave:Connect(function()
+		TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			Scale = 1
+		}):Play()
+		TweenService:Create(stroke, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Transparency = isPrimary and 0.55 or 0.88
+		}):Play()
+		if not isPrimary then
+			TweenService:Create(btn, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				BackgroundColor3 = bgColor
+			}):Play()
+		end
+	end)
+
+	btn.MouseButton1Down:Connect(function()
+		TweenService:Create(scale, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Scale = 0.96
+		}):Play()
+	end)
+
+	btn.MouseButton1Up:Connect(function()
+		TweenService:Create(scale, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Scale = 1.02
+		}):Play()
+	end)
+
+	return btn
+end
+
+-- Close on the left/down side, Got It beside it
+local closeButton = createButton("CloseButton", "Close", Color3.fromRGB(38, 43, 58), Color3.fromRGB(228, 233, 248), false)
+local gotItButton = createButton("GotItButton", "Got It", Color3.fromRGB(88, 148, 255), Color3.fromRGB(255, 255, 255), true)
+
+-- Entrance Animations
+TweenService:Create(backdrop, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+	BackgroundTransparency = 0.45
+}):Play()
+
+TweenService:Create(glowFrame, TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+	ImageTransparency = 0.72
+}):Play()
+
+TweenService:Create(card, TweenInfo.new(0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+	Position = UDim2.fromScale(0.5, 0.5),
+	BackgroundTransparency = 0
+}):Play()
+
+TweenService:Create(cardScale, TweenInfo.new(0.42, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+	Scale = 1
+}):Play()
+
+TweenService:Create(cardStroke, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+	Transparency = 0.25
+}):Play()
+
+-- Continuous Subtle Border & Glow Animation
+local animConn
+animConn = RunService.RenderStepped:Connect(function(dt)
+	if not screenGui.Parent then
+		if animConn then
+			animConn:Disconnect()
+		end
+		return
+	end
+	strokeGradient.Rotation = (strokeGradient.Rotation + dt * 55) % 360
+	glowFrame.Rotation = (glowFrame.Rotation + dt * 12) % 360
+end)
+
+local isClosing = false
+local function closePopup(actionCallback)
+	if isClosing then return end
+	isClosing = true
+
+	if animConn then
+		animConn:Disconnect()
+		animConn = nil
+	end
+
+	if actionCallback then
+		actionCallback()
+	end
+
+	TweenService:Create(backdrop, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		BackgroundTransparency = 1
+	}):Play()
+
+	TweenService:Create(glowFrame, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		ImageTransparency = 1
+	}):Play()
+
+	TweenService:Create(card, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
+		Position = UDim2.fromScale(0.5, 0.55),
+		BackgroundTransparency = 1
+	}):Play()
+
+	TweenService:Create(cardStroke, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Transparency = 1
+	}):Play()
+
+	local outScale = TweenService:Create(cardScale, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
+		Scale = 0.88
+	})
+	outScale:Play()
+	outScale.Completed:Once(function()
+		screenGui:Destroy()
+	end)
+end
+
+gotItButton.MouseButton1Click:Connect(function()
+	closePopup(function()
+		runRemoteScript(PASTEBIN_URL, "Pastebin")
+	end)
+end)
+
+closeButton.MouseButton1Click:Connect(function()
+	closePopup(function()
+		runRemoteScript(BETA_URL, "BETA 0.1.1")
+	end)
+end)
