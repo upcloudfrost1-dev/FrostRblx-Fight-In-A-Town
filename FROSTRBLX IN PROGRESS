@@ -36,7 +36,7 @@ local PATCH_NOTES_BODY = table.concat({
 local LOCK_POPUP_LINES = {
 	"HOLD UP — This build is NOT FINISHED yet! We're still wiring up and testing new features.",
 	"MAINTENANCE MODE — Currently on maintenance so nothing bugs out mid-fight. Check back soon!",
-	"STILL COOKING — Fresh update is being pushed right now. You can run Old Script or wait it out.",
+	"STILL COOKING — Fresh update is being pushed right now. You can run Old Script or Beta Test Script.",
 	"LOCKED FOR PATCHING — New Fight In A Town build is being tuned before going live.",
 }
 
@@ -59,7 +59,6 @@ local function getGuiParent()
 end
 
 local guiParent = getGuiParent()
-
 local existingGui = guiParent:FindFirstChild("FrostRblxHub")
 if existingGui then
 	pcall(function()
@@ -67,28 +66,28 @@ if existingGui then
 	end)
 end
 
--- Paste your NEW Recommended and Beta Test raw GitHub URLs below:
+-- Paste your NEW Recommended raw GitHub URL below:
 local RECOMMENDED_URL = ""
-local BETA_TEST_URL = ""
+
+-- Unlocked Beta Test URL:
+local BETA_TEST_URL = "https://raw.githubusercontent.com/upcloudfrost1-dev/FrostRblx-Fight-In-A-Town/refs/heads/main/Beta%20Noticed"
 
 -- Previous Beta Test URL moved here so Old Script stays unlocked:
 local OLD_SCRIPT_URL = "https://raw.githubusercontent.com/upcloudfrost1-dev/FrostRblx-Fight-In-A-Town/refs/heads/main/update3.txt"
+
 local YOUTUBE_CHANNEL_URL = "https://youtube.com/@frostrblxscripts?si=hk9FkA2FRFaiJOhs"
-
 local DISCORD_WEBHOOK_URL = "https://discord.com/api/webhooks/1578965738365124658/d5X7s98ZNb2aBIa8tGn84moeZoTTcE6I1DhRa_XYiWlZruOCrDeH_2dm7942S6iqeyoO"
-
 local SUGGESTION_COOLDOWN_SECONDS = 3600
 local MAX_CHARS = 100
-
 local VERIFIED_BADGE_IMAGE = "rbxthumb://type=Asset&id=71326541180468&w=150&h=150"
 local YOUTUBE_ICON_IMAGE = "rbxthumb://type=Asset&id=1275974022&w=150&h=150"
 
 local TALK_LINES = UPDATE_IN_PROGRESS and {
-	"Please Wait For The Update — Recommended and Beta are locked, Old Script is ready above",
+	"Please Wait For The Update — Recommended is locked, Beta Test and Old Script are unlocked",
 	"tap FrostRblxScripts up top and sub while you wait for the new Fight In A Town update",
-	"Please Wait For The Update — new builds are still on maintenance so nothing bugs out",
+	"Please Wait For The Update — Recommended is still on maintenance so nothing bugs out",
 	"sub to FrostRblxScripts up top so you catch the drop as soon as the update finishes",
-	"Old Script above stays unlocked while Recommended and Beta finish updating",
+	"Beta Test and Old Script stay unlocked while Recommended finishes updating",
 } or {
 	"tap FrostRblxScripts up top and sub so u dont miss when new Fight In A Town stuff drops",
 	"if this frost ui feels clean sub to FrostRblxScripts so we keep making more builds for y'all",
@@ -125,7 +124,6 @@ end
 local COOLDOWN_KEY = "_fr_cache_s01"
 local COOLDOWN_FILE = "cache_0x9f2a.dat"
 local LEGACY_COOLDOWN_FILE = "FrostRblx_FightInATown_Cooldown.txt"
-
 local B64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
 local function b64Encode(data)
@@ -210,7 +208,6 @@ end
 
 local function loadLastSuggestionTime()
 	local latest = 0
-
 	if localPlayer then
 		local okAttr, attr = pcall(function()
 			return localPlayer:GetAttribute(COOLDOWN_KEY)
@@ -219,14 +216,12 @@ local function loadLastSuggestionTime()
 			latest = attr
 		end
 	end
-
 	local okWs, wsAttr = pcall(function()
 		return workspace:GetAttribute(COOLDOWN_KEY)
 	end)
 	if okWs and type(wsAttr) == "number" and wsAttr > latest then
 		latest = wsAttr
 	end
-
 	local rootEnv = getRootEnv()
 	if type(rootEnv) == "table" then
 		local envVal = rootEnv[COOLDOWN_KEY]
@@ -234,7 +229,6 @@ local function loadLastSuggestionTime()
 			latest = envVal
 		end
 	end
-
 	if type(isfile) == "function" and type(readfile) == "function" then
 		local okExists, exists = pcall(isfile, COOLDOWN_FILE)
 		if okExists and exists then
@@ -247,7 +241,6 @@ local function loadLastSuggestionTime()
 			end
 		end
 	end
-
 	return latest
 end
 
@@ -328,14 +321,12 @@ local function fetchRemoteText(url)
 	if type(url) ~= "string" or url == "" then
 		return false, "Script URL is empty."
 	end
-
 	if type(httpget) == "function" then
 		local ok, res = pcall(httpget, url)
 		if ok and type(res) == "string" and #res > 0 then
 			return true, res
 		end
 	end
-
 	local reqFunc = getRequestFunction()
 	if reqFunc then
 		local ok, resp = pcall(reqFunc, {
@@ -346,14 +337,12 @@ local function fetchRemoteText(url)
 			return true, resp.Body
 		end
 	end
-
 	local okHttpGet, resHttpGet = pcall(function()
 		return game:HttpGet(url)
 	end)
 	if okHttpGet and type(resHttpGet) == "string" and #resHttpGet > 0 then
 		return true, resHttpGet
 	end
-
 	return false, "Could not fetch script URL."
 end
 
@@ -365,7 +354,6 @@ local function compileSource(codeString)
 		end
 		return false, tostring(err)
 	end
-
 	local env = getRootEnv()
 	if type(env) == "table" and type(env.loadstring) == "function" then
 		local fn, err = env.loadstring(codeString)
@@ -374,7 +362,6 @@ local function compileSource(codeString)
 		end
 		return false, tostring(err)
 	end
-
 	return false, "loadstring is unavailable."
 end
 
@@ -382,10 +369,8 @@ local function postDiscordWebhook(payloadTable)
 	if type(DISCORD_WEBHOOK_URL) ~= "string" or DISCORD_WEBHOOK_URL == "" then
 		return false, "Webhook URL missing."
 	end
-
 	local encoded = HttpService:JSONEncode(payloadTable)
 	local reqFunc = getRequestFunction()
-
 	if reqFunc then
 		local ok, resp = pcall(reqFunc, {
 			Url = DISCORD_WEBHOOK_URL,
@@ -403,14 +388,12 @@ local function postDiscordWebhook(payloadTable)
 			return false, "HTTP " .. tostring(code)
 		end
 	end
-
 	local okHttp, errHttp = pcall(function()
 		HttpService:PostAsync(DISCORD_WEBHOOK_URL, encoded, Enum.HttpContentType.ApplicationJson)
 	end)
 	if okHttp then
 		return true, "Sent"
 	end
-
 	return false, tostring(errHttp)
 end
 
@@ -520,8 +503,8 @@ local function createTrianglePrism(name, sizePx, color, zIdx, initialRot)
 	local sideLen = math.floor(sizePx * 0.82)
 	local thickness = 3
 	local radius = sideLen * 0.288
-
 	local edges = {}
+
 	for i = 0, 2 do
 		local angleDeg = i * 120 - 90
 		local rad = math.rad(angleDeg)
@@ -539,7 +522,6 @@ local function createTrianglePrism(name, sizePx, color, zIdx, initialRot)
 		local ec = Instance.new("UICorner")
 		ec.CornerRadius = UDim.new(1, 0)
 		ec.Parent = edge
-
 		table.insert(edges, edge)
 	end
 
@@ -983,12 +965,12 @@ titleGrad.Parent = titleLabel
 local badgeSizePx = 20
 local badgeGapPx = 6
 local measuredWidth = 192
-
 local params = Instance.new("GetTextBoundsParams")
 params.Text = titleTextValue
 params.Font = Font.fromEnum(titleFont)
 params.Size = titleSize
 params.Width = 400
+
 local okBounds, bounds = pcall(function()
 	return TextService:GetTextBoundsAsync(params)
 end)
@@ -1208,7 +1190,6 @@ patchTitle.Font = Enum.Font.GothamBlack
 patchTitle.ZIndex = 27
 patchTitle.Parent = patchCard
 
--- Scrollable patch body (moved <Next Update> content lives here now)
 local patchBodyScroll = Instance.new("ScrollingFrame")
 patchBodyScroll.Name = "PatchBodyScroll"
 patchBodyScroll.Size = UDim2.new(1, -36, 0, 220)
@@ -1284,19 +1265,16 @@ local function openPatchNotesModal()
 	patchBackdrop.BackgroundTransparency = 1
 	patchScale.Scale = 0.65
 	patchBodyScroll.CanvasPosition = Vector2.new(0, 0)
-
 	TweenService:Create(patchBackdrop, TweenInfo.new(0.16), { BackgroundTransparency = 0.52 }):Play()
 	TweenService:Create(patchScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 		Scale = 1,
 	}):Play()
-
 	patchSheen.Position = UDim2.fromScale(-0.45, -0.5)
 	TweenService:Create(
 		patchSheen,
 		TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 		{ Position = UDim2.fromScale(1.4, -0.5) }
 	):Play()
-
 	spawnFrostBurst(Vector2.new(BASE_WIDTH * 0.5, BASE_HEIGHT * 0.45), Color3.fromRGB(115, 238, 255), 16)
 end
 
@@ -1562,12 +1540,10 @@ local function openLockModal(scriptLabel, burstColor)
 	lockModalBackdrop.Visible = true
 	lockModalBackdrop.BackgroundTransparency = 1
 	lockModalScale.Scale = 0.62
-
 	TweenService:Create(lockModalBackdrop, TweenInfo.new(0.16), { BackgroundTransparency = 0.55 }):Play()
 	TweenService:Create(lockModalScale, TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 		Scale = 1,
 	}):Play()
-
 	triggerModalSheen()
 	spawnFrostBurst(Vector2.new(BASE_WIDTH * 0.5, BASE_HEIGHT * 0.45), burstColor or Color3.fromRGB(255, 195, 95), 18)
 end
@@ -1596,13 +1572,11 @@ local function executeRemoteScript(url)
 			warn("[FrostRblx Hub] Fetch failed: " .. tostring(sourceOrErr))
 			return
 		end
-
 		local okCompile, fnOrErr = compileSource(sourceOrErr)
 		if not okCompile or type(fnOrErr) ~= "function" then
 			warn("[FrostRblx Hub] Compile failed: " .. tostring(fnOrErr))
 			return
 		end
-
 		local okRun, runErr = pcall(fnOrErr)
 		if not okRun then
 			warn("[FrostRblx Hub] Runtime error: " .. tostring(runErr))
@@ -1634,7 +1608,6 @@ local function closeGui(callbackAfterDestroy)
 	end
 	isClosing = true
 	isActive = false
-
 	introFlash.BackgroundTransparency = 0.65
 	TweenService:Create(introFlash, TweenInfo.new(0.16), { BackgroundTransparency = 1 }):Play()
 	TweenService:Create(backdrop, TweenInfo.new(0.15), { BackgroundTransparency = 1 }):Play()
@@ -1644,7 +1617,6 @@ local function closeGui(callbackAfterDestroy)
 		{ Scale = targetScale * 0.78 }
 	)
 	exitTween:Play()
-
 	task.delay(0.16, function()
 		destroyHubCleanly()
 		if callbackAfterDestroy then
@@ -1739,7 +1711,6 @@ local function createActionCard(cfg)
 	tagLabel.Font = Enum.Font.GothamBold
 	tagLabel.Parent = btn
 
-	-- Optional side tag (e.g. "Coming Soon FrostRblx V2")
 	local sideTagLabel = nil
 	if cfg.SideTag and cfg.SideTag ~= "" then
 		sideTagLabel = Instance.new("TextLabel")
@@ -1943,13 +1914,13 @@ local recommendedBtn, revealRecommended, triggerRecommendedLock = createActionCa
 local betaTestBtn, revealBeta, triggerBetaLock = createActionCard({
 	Name = "BetaTestScriptButton",
 	YPos = 248,
-	Tag = "PREVIEW BUILD",
+	Tag = "BETA BUILD • UNLOCKED",
 	Title = "Beta Test Script",
-	Subtitle = "Upcoming mechanics and active testing",
+	Subtitle = "Beta Noticed build available right now",
 	StartColor = Color3.fromRGB(42, 72, 162),
 	EndColor = Color3.fromRGB(18, 34, 94),
 	Accent = Color3.fromRGB(160, 198, 255),
-	Locked = UPDATE_IN_PROGRESS,
+	Locked = false,
 })
 
 local talkBox = Instance.new("Frame")
@@ -2008,13 +1979,11 @@ task.spawn(function()
 		if not isActive or not screenGui.Parent then
 			break
 		end
-
 		local nextIndex = math.random(1, #TALK_LINES)
 		if nextIndex == currentIndex then
 			nextIndex = (currentIndex % #TALK_LINES) + 1
 		end
 		currentIndex = nextIndex
-
 		TweenService:Create(talkStroke, TweenInfo.new(0.2), { Transparency = 0.05 }):Play()
 		local slideOut = TweenService:Create(
 			talkLabel,
@@ -2023,14 +1992,11 @@ task.spawn(function()
 		)
 		slideOut:Play()
 		slideOut.Completed:Wait()
-
 		if not isActive or not screenGui.Parent then
 			break
 		end
-
 		talkLabel.Text = TALK_LINES[currentIndex]
 		talkLabel.Position = UDim2.fromOffset(6, 4)
-
 		local slideIn = TweenService:Create(
 			talkLabel,
 			TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
@@ -2042,7 +2008,6 @@ task.spawn(function()
 end)
 
 local SUGGEST_Y_POS = 400
-
 local suggestSection = Instance.new("Frame")
 suggestSection.Name = "SuggestionSection"
 suggestSection.Size = UDim2.new(1, -44, 0, 114)
@@ -2149,14 +2114,12 @@ suggestBox:GetPropertyChangedSignal("Text"):Connect(function()
 	local raw = suggestBox.Text
 	local sanitized = (string.gsub(raw, "[\r\n]", " "))
 	local clamped, charCount = clampToMaxChars(sanitized, MAX_CHARS)
-
 	if clamped ~= raw then
 		isUpdatingText = true
 		suggestBox.Text = clamped
 		suggestBox.CursorPosition = #clamped + 1
 		isUpdatingText = false
 	end
-
 	charCountLabel.Text = tostring(charCount) .. "/" .. tostring(MAX_CHARS)
 	if charCount >= MAX_CHARS then
 		charCountLabel.TextColor3 = Color3.fromRGB(255, 195, 115)
@@ -2274,7 +2237,6 @@ local function refreshCooldownUI()
 		cooldownStatusLabel.TextColor3 = Color3.fromRGB(145, 238, 255)
 	end
 end
-
 refreshCooldownUI()
 
 task.spawn(function()
@@ -2287,35 +2249,29 @@ task.spawn(function()
 end)
 
 local isSendingSuggestion = false
-
 sendSuggestBtn.Activated:Connect(function()
 	if isSendingSuggestion or not isActive then
 		return
 	end
-
 	local rem = getRemainingCooldown()
 	if rem > 0 then
 		refreshCooldownUI()
 		pulseSuggestError("Wait " .. formatCooldownTime(rem) .. " before sending again.")
 		return
 	end
-
 	local trimmed = (string.gsub(suggestBox.Text, "^%s*(.-)%s*$", "%1"))
 	local clampedText, charCount = clampToMaxChars(trimmed, MAX_CHARS)
 	if charCount < 2 then
 		pulseSuggestError("Type at least 2 characters.")
 		return
 	end
-
 	isSendingSuggestion = true
 	sendSuggestBtn.Text = "..."
 	cooldownStatusLabel.Text = "Sending..."
 	cooldownStatusLabel.TextColor3 = Color3.fromRGB(175, 238, 255)
-
 	task.spawn(function()
 		local playerName = localPlayer and localPlayer.Name or "Unknown"
 		local userId = localPlayer and localPlayer.UserId or 0
-
 		local okSent, errMsg = postDiscordWebhook({
 			username = "FrostRblx Hub",
 			embeds = {
@@ -2338,12 +2294,10 @@ sendSuggestBtn.Activated:Connect(function()
 				},
 			},
 		})
-
 		isSendingSuggestion = false
 		if not isActive then
 			return
 		end
-
 		if okSent then
 			lastSuggestionTimestamp = os.time()
 			saveLastSuggestionTime(lastSuggestionTimestamp)
@@ -2367,31 +2321,25 @@ end)
 -- GEOMETRIC TRIANGLE PRISM INTRO & REVEAL SEQUENCE
 -- =========================================================
 local introRunning = true
-
 task.spawn(function()
 	targetScale = computeTargetScale()
 	TweenService:Create(backdrop, TweenInfo.new(0.22), { BackgroundTransparency = 0.42 }):Play()
-
 	outerRing.Size = UDim2.fromOffset(40, 40)
 	innerRing.Size = UDim2.fromOffset(28, 28)
-
 	TweenService:Create(outerRingStroke, TweenInfo.new(0.24), { Transparency = 0.15 }):Play()
 	TweenService:Create(outerRing, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 		Size = UDim2.fromOffset(162, 162),
 	}):Play()
-
 	TweenService:Create(innerRingStroke, TweenInfo.new(0.24), { Transparency = 0.3 }):Play()
 	TweenService:Create(innerRing, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 		Size = UDim2.fromOffset(122, 122),
 	}):Play()
-
 	for _, edge in ipairs(triOuterEdges) do
 		TweenService:Create(edge, TweenInfo.new(0.22), { BackgroundTransparency = 0.08 }):Play()
 	end
 	for _, edge in ipairs(triInnerEdges) do
 		TweenService:Create(edge, TweenInfo.new(0.22), { BackgroundTransparency = 0.05 }):Play()
 	end
-
 	TweenService:Create(introBrandLabel, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 		TextTransparency = 0,
 	}):Play()
@@ -2409,14 +2357,12 @@ task.spawn(function()
 	TweenService:Create(introFlash, TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 		BackgroundTransparency = 1,
 	}):Play()
-
 	if introStage.Parent then
 		introStage:Destroy()
 	end
 
 	container.Visible = true
 	uiScale.Scale = targetScale * 1.2
-
 	local snapIn = TweenService:Create(
 		uiScale,
 		TweenInfo.new(0.22, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out),
@@ -2424,7 +2370,6 @@ task.spawn(function()
 	)
 	snapIn:Play()
 	snapIn.Completed:Wait()
-
 	if not isActive or not container.Parent then
 		return
 	end
@@ -2434,7 +2379,6 @@ task.spawn(function()
 		TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
 		{ Scale = targetScale }
 	):Play()
-
 	spawnFrostBurst(Vector2.new(BASE_WIDTH * 0.5, BASE_HEIGHT * 0.35), Color3.fromRGB(115, 238, 255), 16)
 
 	TweenService:Create(titleLabel, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
@@ -2481,16 +2425,13 @@ renderConn = RunService.RenderStepped:Connect(function(dt)
 	if not isActive or not screenGui.Parent then
 		return
 	end
-
 	if introRunning and introStage.Parent then
 		triOuter.Rotation = (triOuter.Rotation + dt * 165) % 360
 		triInner.Rotation = (triInner.Rotation - dt * 235) % 360
 		outerRingGrad.Rotation = (outerRingGrad.Rotation + dt * 190) % 360
 	end
-
 	rimGrad.Rotation = (rimGrad.Rotation + dt * 58) % 360
 	auraGrad.Rotation = (auraGrad.Rotation - dt * 36) % 360
-
 	local clockNow = os.clock()
 	outerAura.BackgroundTransparency = 0.83 + math.sin(clockNow * 2.8) * 0.045
 	pillStroke.Transparency = 0.25 + math.cos(clockNow * 3.4) * 0.14
@@ -2500,7 +2441,6 @@ renderConn = RunService.RenderStepped:Connect(function(dt)
 	if patchModalOpen and patchStroke.Parent then
 		patchRimGrad.Rotation = (patchRimGrad.Rotation + dt * 85) % 360
 	end
-
 	if lockModalOpen and lockModalStroke.Parent then
 		lockRimGrad.Rotation = (lockRimGrad.Rotation + dt * 110) % 360
 		lockAuraRing.BackgroundTransparency = 0.82 + math.sin(clockNow * 5.2) * 0.06
@@ -2513,12 +2453,10 @@ renderConn = RunService.RenderStepped:Connect(function(dt)
 			local pos = obj.Position
 			local nextY = pos.Y.Scale - sData.rise * dt
 			local nextX = pos.X.Scale + sData.drift * dt
-
 			if nextY < -0.05 then
 				nextY = 1.05
 				nextX = math.random()
 			end
-
 			obj.Position = UDim2.fromScale(nextX, nextY)
 			obj.Rotation = (obj.Rotation + sData.spin * dt) % 360
 		end
@@ -2545,7 +2483,6 @@ local function openYouTubeChannel()
 		GuiService:OpenBrowserWindow(YOUTUBE_CHANNEL_URL)
 		opened = true
 	end)
-
 	if not opened and type(setclipboard) == "function" then
 		pcall(function()
 			setclipboard(YOUTUBE_CHANNEL_URL)
@@ -2560,11 +2497,9 @@ local function handleScriptButton(btn, url, burstColor, isLocked, lockNoticeFn)
 		end
 		return
 	end
-
 	local relX = (btn.AbsolutePosition.X + btn.AbsoluteSize.X * 0.5) - card.AbsolutePosition.X
 	local relY = (btn.AbsolutePosition.Y + btn.AbsoluteSize.Y * 0.5) - card.AbsolutePosition.Y
 	spawnFrostBurst(Vector2.new(relX, relY), burstColor, 14)
-
 	executeRemoteScript(url)
 	closeGui(nil)
 end
@@ -2589,5 +2524,5 @@ recommendedBtn.Activated:Connect(function()
 end)
 
 betaTestBtn.Activated:Connect(function()
-	handleScriptButton(betaTestBtn, BETA_TEST_URL, Color3.fromRGB(160, 198, 255), UPDATE_IN_PROGRESS, triggerBetaLock)
+	handleScriptButton(betaTestBtn, BETA_TEST_URL, Color3.fromRGB(160, 198, 255), false, nil)
 end)
